@@ -26,6 +26,7 @@ export interface CloudSyncController {
   configured: boolean;
   user: User | null;
   loading: boolean;
+  initializing: boolean;
   accessStatus: AccountAccessStatus;
   online: boolean;
   status: CloudSyncStatus;
@@ -47,6 +48,7 @@ const errorText = (error: unknown) =>
 
 export function useCloudSync(): CloudSyncController {
   const [user, setUser] = useState<User | null>(null);
+  const [initializing, setInitializing] = useState(isSupabaseConfigured);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [accessStatus, setAccessStatus] =
     useState<AccountAccessStatus>("signed-out");
@@ -115,6 +117,7 @@ export function useCloudSync(): CloudSyncController {
       if (!active) return;
       if (error) setMessage(`Anmeldung konnte nicht geladen werden: ${error.message}`);
       updateSessionUser(data.session?.user ?? null);
+      setInitializing(false);
       setLoading(false);
     });
     const { data } = supabase.auth.onAuthStateChange(
@@ -260,6 +263,7 @@ export function useCloudSync(): CloudSyncController {
 
   return {
     configured: isSupabaseConfigured,
+    initializing,
     user,
     loading,
     accessStatus,

@@ -26,7 +26,9 @@ export default function PerformanceChart({
   mean,
 }: PerformanceChartProps) {
   return (
-    <div className="mt-4 h-60" role="img" aria-label="Leistungsdiagramm">
+    <figure className="performance-chart">
+      {mean !== null && <figcaption>Mittelwert {formatValue(mean)}</figcaption>}
+      <div className="mt-2 h-60" role="img" aria-label="Leistungsdiagramm">
       <ResponsiveContainer>
         <AreaChart data={data}>
           <CartesianGrid
@@ -41,6 +43,8 @@ export default function PerformanceChart({
             tick={{ fill: PERFORMANCE_CHART_THEME.mutedText }}
           />
           <YAxis
+            width={60}
+            tickFormatter={formatValue}
             domain={["auto", "auto"]}
             axisLine={{ stroke: PERFORMANCE_CHART_THEME.grid }}
             tickLine={{ stroke: PERFORMANCE_CHART_THEME.grid }}
@@ -68,6 +72,7 @@ export default function PerformanceChart({
             />
           ) : null}
           <Area
+            isAnimationActive={false}
             dataKey="value"
             stroke={PERFORMANCE_CHART_THEME.accent}
             strokeWidth={3}
@@ -88,6 +93,18 @@ export default function PerformanceChart({
           />
         </AreaChart>
       </ResponsiveContainer>
-    </div>
+      </div>
+      <details>
+        <summary>Werte anzeigen</summary>
+        <dl>
+          {data.map(({ date, name, value }, i) => (
+            <div key={i}>
+              <dt>{date} · {name}</dt>
+              <dd>{value === null ? "–" : formatValue(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </figure>
   );
 }

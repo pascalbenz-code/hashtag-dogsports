@@ -31,8 +31,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: "index.html",
-        globPatterns: ["**/*.{js,css,html,svg,png,webp}"],
-        globIgnores: ["**/icon.svg"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2}"],
       },
     }),
   ],

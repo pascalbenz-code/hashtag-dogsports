@@ -13,6 +13,7 @@ import {
   ArrowRight,
   BarChart3,
   ClipboardList,
+  ChevronRight,
   Cloud,
   Eraser,
   Home,
@@ -438,6 +439,46 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
               : "Startseite · Modulauswahl"}
           </span> : null}
         </button>
+        {sportModule && contentVisible ? (
+          <nav
+            className="module-nav"
+            aria-label={`Navigation ${sportModule.toUpperCase()}`}
+          >
+            <Nav
+              active={tab === "dashboard"}
+              icon={<Home />}
+              label="Dashboard"
+              compactLabel="Start"
+              onClick={() => navigate("dashboard")}
+            />
+            <Nav
+              active={tab === "judge"}
+              icon={<Scale />}
+              label="Leistungsrichter"
+              compactLabel="Richter"
+              onClick={() => navigate("judge")}
+            />
+            <Nav
+              active={tab === "results"}
+              icon={<ClipboardList />}
+              label="Ergebnisse"
+              onClick={() => navigate("results")}
+            />
+            <Nav
+              active={tab === "new"}
+              icon={<Plus />}
+              label="Neuer Eintrag"
+              compactLabel="Neu"
+              onClick={() => (sportModule === "ths" ? open() : navigate("new"))}
+            />
+            <Nav
+              active={tab === "stats"}
+              icon={<BarChart3 />}
+              label="Statistik"
+              onClick={() => navigate("stats")}
+            />
+          </nav>
+        ) : null}
         <div className="header-actions">
           {cloud.user ? <NotificationBell userId={cloud.user.id} openCommunity={() => togglePanel("community")} /> : null}
           <button
@@ -476,7 +517,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
         </div>
       </header>
       {shareResult && cloud.user ? <ShareResultDialog result={shareResult} userId={cloud.user.id} close={() => setShareResult(null)} openCommunity={() => { setShareResult(null); togglePanel("community"); }} /> : null}
-      <main className="mx-auto max-w-6xl px-4 py-5">
+      <main className="app-content mx-auto max-w-6xl px-4 py-6">
         <div className="app-swipe-surface" {...swipeHandlers}>
           <div
             className={`app-view app-view--${transitionDirection}`}
@@ -518,7 +559,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
           </Suspense>
         ) : null}
         {contentVisible && sportModule === "ibgh" && tab === "dashboard" ? (
-          <IbghDashboard />
+          <IbghDashboard start={() => navigate("judge")} />
         ) : null}
         {contentVisible && sportModule === "ibgh" && tab === "judge" ? (
           <Suspense fallback={<Hint text="Leistungsrichter wird geladen …" />}>
@@ -537,43 +578,6 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
           </div>
         </div>
       </main>
-      {sportModule && contentVisible ? (
-        <nav
-          className="bottom-nav"
-          aria-label={`Navigation ${sportModule.toUpperCase()}`}
-        >
-          <Nav
-            active={tab === "dashboard"}
-            icon={<Home />}
-            label="Dashboard"
-            onClick={() => navigate("dashboard")}
-          />
-          <Nav
-            active={tab === "judge"}
-            icon={<Scale />}
-            label="Leistungsrichter"
-            onClick={() => navigate("judge")}
-          />
-          <Nav
-            active={tab === "results"}
-            icon={<ClipboardList />}
-            label="Ergebnisse"
-            onClick={() => navigate("results")}
-          />
-          <Nav
-            active={tab === "new"}
-            icon={<Plus />}
-            label="Neuer Eintrag"
-            onClick={() => (sportModule === "ths" ? open() : navigate("new"))}
-          />
-          <Nav
-            active={tab === "stats"}
-            icon={<BarChart3 />}
-            label="Statistik"
-            onClick={() => navigate("stats")}
-          />
-        </nav>
-      ) : null}
     </div>
   );
 }
@@ -589,35 +593,24 @@ function StartPage({
 }) {
   return (
     <div className="start-page">
-      <section className="hero-card home-hero" aria-label="#Dogsports">
-        <img
-          className="hero-banner"
-          src="/dogsports-banner.webp"
-          alt="#Dogsports mit schwarzem Sporthund"
-        />
-        <p className="home-claim">Track your progress, unlock your success!</p>
-      </section>
-      <div className="home-intro">
-        <p className="eyebrow text-teal">SPORTBEREICH AUSWÄHLEN</p>
-        <h1 className="text-2xl font-black">
-          Welches Modul möchtest du öffnen?
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          Alle Funktionen und Daten bleiben eindeutig ihrem Sportbereich
-          zugeordnet.
-        </p>
-      </div>
+      <h1>Sportbereiche</h1>
       <div className="module-selection">
-        {!hiddenModules.includes('ths') ? <ModuleChoice
-          title="THS"
-          image="module-ths.png"
-          onClick={() => openModule("ths")}
-        /> : null}
-        {!hiddenModules.includes('ibgh') ? <ModuleChoice
-          title="IBGH"
-          image="module-ibgh.png"
-          onClick={() => openModule("ibgh")}
-        /> : null}
+        {!hiddenModules.includes("ths") && (
+          <ModuleChoice
+            code="THS"
+            title="Turnierhundsport"
+            image="jump.webp"
+            onClick={() => openModule("ths")}
+          />
+        )}
+        {!hiddenModules.includes("ibgh") && (
+          <ModuleChoice
+            code="IBGH"
+            title="Begleithundesport"
+            image="heel.webp"
+            onClick={() => openModule("ibgh")}
+          />
+        )}
       </div>
       {hiddenModules.length ? <Card className="space-y-3"><p>Du hast Module auf deiner Startseite ausgeblendet. Deine gespeicherten Daten bleiben erhalten.</p><Button variant="secondary" onClick={openSettings}>Dashboard konfigurieren</Button></Card> : null}
     </div>
@@ -625,42 +618,34 @@ function StartPage({
 }
 
 function ModuleChoice({
+  code,
   title,
   image,
   onClick,
 }: {
+  code: "THS" | "IBGH";
   title: string;
   image: string;
   onClick: () => void;
 }) {
   return (
-    <button type="button" className="module-choice" aria-label={title} onClick={onClick}>
-      <img
-        src={`${import.meta.env.BASE_URL}${image}`}
-        alt=""
-        width={1254}
-        height={1254}
-      />
+    <button type="button" className="module-choice" aria-label={code} onClick={onClick}>
+      <img src={`${import.meta.env.BASE_URL}${image}`} alt="" />
+      <span className="module-choice-caption">
+        <span><strong>{title}</strong><small>{code}</small></span>
+        <ChevronRight aria-hidden="true" />
+      </span>
     </button>
   );
 }
 
-function IbghDashboard() {
+function IbghDashboard({ start }: { start: () => void }) {
   return (
     <>
-      <Card className="module-dashboard-hero">
-        <span className="module-choice-icon">
-          <Medal aria-hidden="true" />
-        </span>
-        <div>
-          <p className="eyebrow text-teal">MODUL IBGH</p>
-          <h2>Dashboard IBGH</h2>
-          <p className="mt-2 text-sm text-muted">
-            Der Digitale Leistungsrichter ist einsatzbereit. Weitere
-            IBGH-Bereiche werden schrittweise ergänzt.
-          </p>
-        </div>
-      </Card>
+      <div className="dashboard-heading">
+        <h1>Begleithundesport</h1>
+        <Button type="button" onClick={start}><Scale /> Leistungsrichter öffnen</Button>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <PreparedArea title="Ergebnisse" />
         <PreparedArea title="Neuer Eintrag" />
@@ -742,20 +727,17 @@ function Dashboard({
   };
   return (
     <>
-      <section className="hero-card dashboard-hero" aria-label="#Dogsports">
-        <img
-          className="hero-banner"
-          src="/dogsports-banner.webp"
-          alt="#Dogsports mit schwarzem Sporthund"
-        />
-      </section>
+      <div className="dashboard-heading">
+        <h1>Turnierhundsport</h1>
+        <Button type="button" onClick={() => open()}><Plus /> Ergebnis erfassen</Button>
+      </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <DashboardMetric value={String(results.length)} label="Turniere" />
         <DashboardMetric value={String(complete.length)} label="Vollständig" />
         <DashboardMetric value={String(drafts)} label="Entwürfe" />
         <DashboardMetric value={String(q)} label="Qualifikationen" accent />
       </div>
-      <section>
+      {latest && <section>
         <Title
           text={`Bestleistungen${latest ? ` · ${CLASS_LABELS[latest.className]}` : ""}`}
         />
@@ -785,7 +767,7 @@ function Dashboard({
             unit="s"
           />
         </div>
-      </section>
+      </section>}
       <Card>
         <Title
           text={`${latest && isTimeResult(latest.className) ? "Gesamtzeit" : "Gesamtpunkte"}-Entwicklung${latest ? ` · ${CLASS_LABELS[latest.className]}` : ""}`}
@@ -1948,7 +1930,7 @@ function ResultCard({
   const s = calculateScore(result);
   return (
     <div className="space-y-2"><button type="button" className="w-full text-left" data-swipe-card onClick={onClick}>
-      <Card className="flex items-center gap-4">
+      <Card className="result-row">
         <div className="result-score">
           {s.total === null
             ? "–"
@@ -2031,24 +2013,28 @@ function Nav({
   active,
   icon,
   label,
+  compactLabel,
   onClick,
 }: {
   active: boolean;
   icon: React.ReactNode;
   label: string;
+  compactLabel?: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       className={active ? "active" : ""}
+      aria-label={label}
       aria-current={active ? "page" : undefined}
       onClick={() => {
         if (!active) onClick();
       }}
     >
       {icon}
-      <span>{label}</span>
+      <span className="nav-compact">{compactLabel ?? label}</span>
+      <span className="nav-full">{label}</span>
     </button>
   );
 }

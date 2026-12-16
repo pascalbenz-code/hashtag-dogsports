@@ -17,6 +17,7 @@ const controller = (
   configured: true,
   user: null,
   loading: false,
+  initializing: false,
   accessStatus: "signed-out",
   online: true,
   status: "idle",
@@ -45,7 +46,7 @@ describe("App authentication gate", () => {
         <App />
       </ThemeProvider>,
     );
-    expect(html).toContain("Anmelden und App öffnen");
+    expect(html).toContain("Willkommen zurück");
     expect(html).toContain("Geschützter Zugang");
     expect(html).not.toContain("Modul THS");
     expect(html).not.toContain("Digitaler Leistungsrichter");
@@ -66,6 +67,7 @@ describe("App authentication gate", () => {
       </ThemeProvider>,
     );
     expect(html).toContain("Neues Passwort festlegen");
+    expect(html).not.toContain("Jetzt synchronisieren");
     expect(html).not.toContain('aria-label="Navigation');
   });
 });

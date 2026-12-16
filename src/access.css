@@ -1,0 +1,160 @@
+.access {
+  display: grid;
+  grid-template-columns: 52% minmax(0, 1fr);
+  min-height: 100svh;
+  background: var(--surface);
+}
+.sport-gallery {
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(5vh, env(safe-area-inset-top)) 4.4vw 5vh;
+  background: #111212;
+  color: #fefefe;
+}
+.sport-gallery img, .sport-gallery::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+.sport-gallery::after {
+  content: "";
+  background: linear-gradient(180deg, #06142170, transparent 22%, transparent 48%, #030e19e6);
+}
+.sport-gallery .brand { font-size: clamp(1.65rem, 2.25vw, 2.5rem); }
+.sport-caption {
+  font-size: min(5vw, 8vh);
+  font-weight: 720;
+  line-height: 1.02;
+  letter-spacing: -.055em;
+  margin-top: auto;
+  margin-bottom: 4vh;
+}
+.sport-caption span { color: #59d3f9; }
+.gallery-controls, .gallery-pages { display: flex; align-items: center; gap: .75rem; }
+.gallery-pages { margin-right: auto; gap: 0; }
+.gallery-pages button { min-width: 32px; height: 44px; padding: 0 6px; }
+.gallery-pages button::before {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 9px;
+  background: #ffffff80;
+  transition: width 180ms ease;
+}
+.gallery-pages [aria-current=true]::before { width: 34px; background: #59d3f9; }
+.gallery-controls > button, .help, .security, .access dialog form[method="dialog"] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  border-radius: 99px;
+}
+.gallery-controls > button {
+  width: 46px;
+  height: 46px;
+  border: 1px solid #ffffff70;
+  background: #ffffff17;
+  backdrop-filter: blur(14px);
+}
+.gallery-controls > button:hover { background: #ffffff40; }
+.access-panel {
+  display: flex;
+  flex-direction: column;
+  padding: max(1.75rem, env(safe-area-inset-top)) 3.25vw max(1.5rem, env(safe-area-inset-bottom));
+  gap: 2rem;
+}
+.help {
+  align-self: flex-end;
+  padding: 0 .875rem;
+  font-size: .9375rem;
+  font-weight: 550;
+}
+.help svg, .access-input svg { width: 20px; height: 20px; stroke-width: 1.75; }
+.help:hover, .access dialog form[method="dialog"] button:hover { background: var(--surface-muted); }
+.security {
+  align-self: center;
+  font-size: .875rem;
+  color: var(--text-muted);
+}
+.security svg { width: 17px; }
+.security:hover { color: var(--primary); }
+.access-content { width: min(100%, 26rem); margin: auto; }
+.app-icon { margin-bottom: 1.75rem; filter: drop-shadow(0 5px 8px #1776a725); }
+.access h1 { font-size: clamp(1.875rem, 2.8vw, 2.5rem); }
+.access-form > p, .access-switch, .access dialog p:not(.cloud-message) { color: var(--text-muted); margin-top: .625rem; }
+.access-form fieldset { margin-top: 2rem; }
+.access .cloud-message { margin-top: 1rem; }
+.access-form label { display: block; font-size: .9375rem; font-weight: 580; margin-bottom: .5rem; }
+.access-input {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 54px;
+  padding: 0 .875rem;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+.access-input + label { margin-top: 1.25rem; }
+.access-input:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px #31abe433; }
+.access-input input { min-width: 0; flex: 1; height: 50px; color: var(--text); outline: none; }
+.access-input input::placeholder { color: var(--text-muted); }
+.access-input button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -.65rem; }
+.link { font-size: .9375rem; font-weight: 600; min-height: 44px; color: var(--primary); }
+.link:hover { text-decoration: underline; }
+.forgot { display: block; margin: .25rem 0 0 auto; }
+.access-form .submit-access { min-height: 54px; margin-top: 1.5rem; font-size: 1.0625rem; }
+.forgot + .submit-access { margin-top: 1rem; }
+.access-switch { text-align: center; font-size: .9375rem; margin-top: 1.25rem; }
+.access dialog {
+  width: min(92vw, 30rem);
+  max-height: 88dvh;
+  overflow: auto;
+  margin: auto;
+  background: var(--surface);
+  color: inherit;
+  padding: 1.75rem;
+  border-radius: 24px;
+}
+.access dialog::backdrop { background: #06142180; backdrop-filter: blur(6px); }
+.access dialog form[method="dialog"] button { width: 44px; float: right; margin: -.5rem; }
+.access dialog h3 { margin-top: 1.5rem; }
+@media (max-width: 800px) {
+  .access { display: block; }
+  .sport-gallery { position: relative; height: clamp(210px, 33svh, 380px); padding: max(1rem,env(safe-area-inset-top)) 6vw 2rem; }
+  .sport-gallery img { object-position: center 30%; }
+  .sport-gallery::after { background: linear-gradient(#020d1b99, transparent 40%, #020d1b66); }
+  .sport-caption, .gallery-controls > button, .app-icon { display: none; }
+  .gallery-pages { margin: auto; }
+  .gallery-pages button { min-width: 28px; }
+  .gallery-pages button::before { height: 6px; width: 6px; }
+  .gallery-pages [aria-current=true]::before { width: 24px; }
+  .access-panel {
+    border-radius: 26px 26px 0 0;
+    background: var(--surface);
+    margin-top: -1.6rem;
+    position: relative;
+    padding: 2rem 6vw max(1rem, env(safe-area-inset-bottom));
+    gap: 1rem;
+    min-height: calc(67svh + 1.6rem);
+  }
+  .help { position: absolute; top: calc(1.6rem - clamp(210px, 33svh, 380px) + max(1rem,env(safe-area-inset-top))); color: white; background: #08131d55; }
+  .help:hover { background: #08131dbb; }
+  .access-form fieldset { margin-top: 1.5rem; }
+}
+
+.access-form fieldset { min-width: 0; }
+.access-theme { margin-top: 1.5rem; }
+.access dialog .theme-option { float: none; width: auto; margin: 0; border-radius: 12px; }

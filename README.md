@@ -4,9 +4,11 @@ Installierbare, offlinefähige Hundesport-PWA mit den Modulen THS und IBGH.
 
 Das visuelle System basiert auf dem #Dogsports-Banner in `public/dogsports-banner.webp`: Schwarz/Anthrazit (`#111212`), Weiß (`#FEFEFE`), Stahlblau (`#1776A7`), Hauptblau (`#31ABE4`), Cyan (`#59D3F9`) und kühles Neutralblau (`#A2C0CE`).
 
+[UI-Konzept und Analyse](docs/UI-Konzept.md) mit Apple-Referenzen, Farbkontrasten, Typografie und Navigation.
+
 ## Implementiert
 
-- modulares Dashboard mit THS-/IBGH-Modulübersicht und iPhone-Bottom-Navigation
+- modulares Dashboard mit THS-/IBGH-Modulübersicht und responsiver Navigation
 - CRUD für vollständige Ergebnisse und Entwürfe, eindeutige UUIDs und Zeitstempel
 - globale Hundeführer- und Hundeprofile mit Stammdaten, automatisch berechnetem Alter und geschützter Ergebniszuordnung
 - automatische Formular-Zwischenspeicherung sowie dauerhafte IndexedDB-Persistenz mit Dexie

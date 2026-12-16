@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#111212"/><path d="M111 325c44-71 89-118 138-143 48-24 102-22 161 6l-28 59c-41-19-77-21-107-6-32 16-66 53-101 111z" fill="#31ABE4"/><circle cx="166" cy="179" r="39" fill="#FEFEFE"/><path d="M309 143l40-51 17 66z" fill="#FEFEFE"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="sky" x2=".35" y2="1"><stop stop-color="#59D3F9"/><stop offset="1" stop-color="#1776A7"/></linearGradient></defs>
+  <rect width="64" height="64" rx="16" fill="url(#sky)"/>
+  <g fill="#fefefe" transform="rotate(-12 32 32)">
+    <ellipse cx="25" cy="20" rx="5" ry="7" transform="rotate(-10 25 20)"/>
+    <ellipse cx="39" cy="20" rx="5" ry="7" transform="rotate(10 39 20)"/>
+    <ellipse cx="15" cy="31" rx="4.6" ry="6.4" transform="rotate(-25 15 31)"/>
+    <ellipse cx="49" cy="31" rx="4.6" ry="6.4" transform="rotate(25 49 31)"/>
+    <path d="M32 29C26 29 24 35 20 39C13 47 20 54 28 51Q32 49.5 36 51C44 54 51 47 44 39C40 35 38 29 32 29Z"/>
+  </g>
+</svg>

@@ -15,7 +15,7 @@ execFileSync('npm', ['run', 'build', '--', '--outDir', root], {
 });
 const config=JSON.parse(await readFile(path.join(repository, 'vercel.json'),'utf8'));
 const headers=Object.fromEntries(config.headers[0].headers.map(h=>[h.key,h.value]));
-const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.webmanifest':'application/manifest+json'};
+const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const server=createServer(async(req,res)=>{
  try{
   let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -86,6 +86,23 @@ try{
  await page.goto(origin);
  await page.getByRole('button',{name:'Anmelden',exact:true}).waitFor();
  assert.equal(await page.getByRole('button',{name:'THS',exact:true}).count(),0);
+ await page.getByLabel('E-Mail-Adresse', {exact:true}).fill('local@example.invalid');
+ await page.getByLabel('Passwort', {exact:true}).fill('test-password');
+ await page.getByRole('button',{name:'Passwort anzeigen',exact:true}).click();
+ assert.equal(await page.locator('#password').getAttribute('type'),'text');
+ await page.getByRole('button',{name:'Passwort vergessen?',exact:true}).click();
+ assert.equal(await page.locator('#password').count(),0);
+ assert.equal(await page.locator('#email').inputValue(),'local@example.invalid');
+ await page.getByRole('button',{name:'Zurück zur Anmeldung',exact:true}).click();
+ assert.equal(await page.locator('#password').inputValue(),'');
+ await page.getByRole('button',{name:'Hilfe',exact:true}).click();
+ await page.getByRole('dialog',{name:'Hilfe zur Anmeldung',exact:true}).waitFor();
+ await page.keyboard.press('Escape');
+ assert.equal(await page.getByRole('dialog').count(),0);
+ for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:900});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Sign-in must fit the viewport');
+ }
  // Synthetic cached session tests the UI gate, not Supabase token verification.
  const user={id:'11111111-1111-4111-8111-111111111111',email:'local@example.invalid',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'};
  await page.evaluate(user=>localStorage.setItem('sb-eeuugnoccfdkgslvphql-auth-token',JSON.stringify({access_token:'local-test-token',refresh_token:'local-test-refresh',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user})),user);
@@ -93,7 +110,7 @@ try{
  await page.getByRole('button',{name:'THS',exact:true}).waitFor();
  console.log('AUTH_GATE_AND_SESSION_OK');
 
- // Original image tiles stay side by side and retain their aspect ratio on phones and desktops.
+ // The module cards stack on narrow viewports and have equal widths.
  await page.locator('.module-choice > img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
  for(const width of [320,390,640,1280]){
   await page.setViewportSize({width,height:900});
@@ -103,12 +120,16 @@ try{
    return {x:box.x,y:box.y,width:box.width,height:box.height,naturalWidth:image.naturalWidth,naturalHeight:image.naturalHeight,imageWidth:image.getBoundingClientRect().width,imageHeight:image.getBoundingClientRect().height};
   }));
   assert.equal(layout.length,2);
-  assert(Math.abs(layout[0].y-layout[1].y)<1 && layout[1].x>=layout[0].x+layout[0].width,'Module tiles must be side by side');
+  if(width<=540){
+   assert(layout[1].y>=layout[0].y+layout[0].height,'Module cards must stack on phones');
+  }else{
+   assert(Math.abs(layout[0].y-layout[1].y)<1 && layout[1].x>=layout[0].x+layout[0].width,'Module cards must sit side by side');
+  }
   assert(Math.abs(layout[0].width-layout[1].width)<1,'Module tiles must have equal widths');
   for(const tile of layout){
-   assert(tile.naturalWidth>0 && tile.naturalHeight>0,'Original image must load');
-   assert(Math.abs(tile.imageWidth/tile.imageHeight-tile.naturalWidth/tile.naturalHeight)<0.001,'Original image must not be distorted');
-   assert(Math.abs(tile.height-tile.imageHeight)<1,'Tile must contain the complete image');
+   assert(tile.naturalWidth>0 && tile.naturalHeight>0,'Module photo must load');
+   assert(Math.abs(tile.imageWidth/tile.imageHeight-1.5)<0.01,'Module photo must fill its crop');
+   assert(tile.height>tile.imageHeight,'Module card must show its caption');
   }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Start page must fit the viewport');
   await page.screenshot({path:`/tmp/dogsports-module-tiles-${width}.png`,fullPage:true});
@@ -134,7 +155,7 @@ try{
   }
   await page.getByRole('button',{name:'Zur Startseite',exact:true}).click();
  }
- console.log('ORIGINAL_MODULE_TILES_RESPONSIVE_LINKS_AND_HEADERS_OK');
+ console.log('MODULE_CARDS_RESPONSIVE_LINKS_AND_HEADERS_OK');
 
  await page.getByRole('button',{name:'THS',exact:true}).click();
  await page.getByRole('button',{name:'Neuer Eintrag',exact:true}).click();

@@ -10,6 +10,7 @@ const controller = (
   configured: true,
   user: null,
   loading: false,
+  initializing: false,
   accessStatus: "signed-out",
   online: true,
   status: "idle",
@@ -28,24 +29,6 @@ const controller = (
 });
 
 describe("CloudSyncPanel", () => {
-  it("keeps the app locked when cloud config is absent", () => {
-    const html = renderToStaticMarkup(
-      <CloudSyncPanel cloud={controller({ configured: false })} />,
-    );
-    expect(html).toContain("Anmeldung derzeit nicht verfügbar");
-    expect(html).toContain("App bleibt gesperrt");
-  });
-
-  it("renders sign-in, sign-up and password recovery controls", () => {
-    const html = renderToStaticMarkup(
-      <CloudSyncPanel cloud={controller()} />,
-    );
-    expect(html).toContain("Anmelden und App öffnen");
-    expect(html).toContain("Konto erstellen");
-    expect(html).toContain("Passwort vergessen?");
-    expect(html).toContain('autoComplete="email"');
-  });
-
   it("shows account, pending changes and last sync status", () => {
     const user = { id: "user-1", email: "alex@example.de" } as User;
     const html = renderToStaticMarkup(
