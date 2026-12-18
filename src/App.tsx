@@ -21,7 +21,6 @@ import {
   Share2,
   Scale,
   Settings,
-  Trash2,
   UsersRound,
 } from "lucide-react";
 import {
@@ -44,6 +43,7 @@ import type {
   Qualification,
 } from "./domain/types";
 import { Button } from "./components/ui/button";
+import { HoldToConfirmButton } from "./components/ui/HoldToConfirmButton";
 import { Card } from "./components/ui/card";
 import { LocaleNumberInput } from "./components/LocaleNumberInput";
 import { HurdleFaultDetails } from "./components/HurdleFaultDetails";
@@ -1129,12 +1129,6 @@ function Editor({
     saveResultFormStep(next.id, 1);
   };
   const clearCurrentInputs = () => {
-    if (
-      !confirm(
-        "Aktuelle Eingaben wirklich löschen? Bereits gespeicherte Ergebnisse bleiben unverändert.",
-      )
-    )
-      return;
     startWithEmptyForm();
     notify({
       kind: "cleared",
@@ -1225,16 +1219,13 @@ function Editor({
           <h2>Ergebnis erfassen</h2>
         </div>
         <div className="result-entry-header-actions">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={clearCurrentInputs}
+          <HoldToConfirmButton
+            key={form.id}
+            label="Eingaben löschen"
+            icon={Eraser}
+            onConfirm={clearCurrentInputs}
             disabled={isSaving}
-          >
-            <Eraser aria-hidden="true" />
-            Eingaben löschen
-          </Button>
+          />
           <Button
             type="button"
             variant="secondary"
@@ -1423,20 +1414,27 @@ function Editor({
         )}
         {step === 3 ? <Button type="submit" value="share" variant="secondary" disabled={isSaving || !score.complete}><Share2 size={18} /> Speichern & im Verein teilen</Button> : null}
         {persisted ? (
-          <Button
-            type="button"
-            variant="danger"
-            size="icon"
-            aria-label="Datensatz löschen"
-            onClick={async () => {
-              if (confirm("Datensatz wirklich löschen?")) {
+          <HoldToConfirmButton
+            key={form.id}
+            compact
+            label="Datensatz löschen"
+            disabled={isSaving}
+            onConfirm={async () => {
+              setIsSaving(true);
+              try {
                 await deleteResult(form.id);
                 close();
+              } catch (error) {
+                notify({
+                  kind: "error",
+                  title: "Datensatz nicht gelöscht",
+                  message: error instanceof Error ? error.message : "Bitte versuche es erneut.",
+                });
+              } finally {
+                setIsSaving(false);
               }
             }}
-          >
-            <Trash2 />
-          </Button>
+          />
         ) : null}
       </div>
       <p className="text-center text-xs text-muted">

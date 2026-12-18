@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ListPlus, Trash2 } from "lucide-react";
+import { ListPlus } from "lucide-react";
 import {
   formatHurdleFaultDetail,
   HURDLE_POSITIONS,
@@ -10,7 +10,7 @@ import type {
   HurdleFaultDetail,
   HurdleFaultPosition,
 } from "../domain/types";
-import { Button } from "./ui/button";
+import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 
 interface ReferencePosition {
   id: Exclude<HurdleFaultPosition, "position-independent">;
@@ -268,18 +268,13 @@ export function HurdleFaultDetails({
                 {details.map((detail) => (
                   <li key={detail.id}>
                     <span>{formatHurdleFaultDetail(detail)}</span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      aria-label={`${formatHurdleFaultDetail(detail)} entfernen`}
-                      onClick={() =>
-                        onChange(
-                          details.filter((candidate) => candidate.id !== detail.id),
-                        )
+                    <HoldToConfirmButton
+                      compact
+                      label={`${formatHurdleFaultDetail(detail)} entfernen`}
+                      onConfirm={() =>
+                        onChange(details.filter((candidate) => candidate.id !== detail.id))
                       }
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </Button>
+                    />
                   </li>
                 ))}
               </ul>

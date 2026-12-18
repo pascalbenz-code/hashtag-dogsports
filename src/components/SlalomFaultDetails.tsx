@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ListPlus, Trash2 } from "lucide-react";
+import { ListPlus } from "lucide-react";
 import {
   formatSlalomFaultDetail,
   SLALOM_POSITIONS,
@@ -11,7 +11,7 @@ import type {
   SlalomFaultDetail,
   SlalomFaultPosition,
 } from "../domain/types";
-import { Button } from "./ui/button";
+import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 
 interface SlalomReferencePosition {
   id: Exclude<SlalomFaultPosition, "position-independent">;
@@ -238,20 +238,13 @@ export function SlalomFaultDetails({
                 {details.map((detail) => (
                   <li key={detail.id}>
                     <span>{formatSlalomFaultDetail(detail)}</span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      aria-label={`${formatSlalomFaultDetail(detail)} entfernen`}
-                      onClick={() =>
-                        onChange(
-                          details.filter(
-                            (candidate) => candidate.id !== detail.id,
-                          ),
-                        )
+                    <HoldToConfirmButton
+                      compact
+                      label={`${formatSlalomFaultDetail(detail)} entfernen`}
+                      onConfirm={() =>
+                        onChange(details.filter((candidate) => candidate.id !== detail.id))
                       }
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </Button>
+                    />
                   </li>
                 ))}
               </ul>

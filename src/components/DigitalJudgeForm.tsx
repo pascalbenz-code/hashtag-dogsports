@@ -8,7 +8,7 @@ import {
   type PerformanceRating,
 } from "../domain/judging";
 import { LocaleNumberInput } from "./LocaleNumberInput";
-import { Button } from "./ui/button";
+import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 import { Card } from "./ui/card";
 import { MeasurementValue } from "./ui/number-value";
 
@@ -272,10 +272,12 @@ export function DigitalJudgeForm<TLevel extends string>({
         </Card>
       ) : null}
 
-      <Button type="button" variant="ghost" className="w-full" onClick={reset}>
-        <RotateCcw />
-        Bewertung zurücksetzen
-      </Button>
+      <HoldToConfirmButton
+        className="w-full"
+        label="Bewertung zurücksetzen"
+        icon={RotateCcw}
+        onConfirm={reset}
+      />
     </div>
   );
 }

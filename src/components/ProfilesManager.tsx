@@ -1,5 +1,5 @@
 import { Children, useState } from "react";
-import { Pencil, Plus, Trash2, UserRound, Dog } from "lucide-react";
+import { Pencil, Plus, UserRound, Dog } from "lucide-react";
 import {
   deleteDogProfile,
   deleteHandlerProfile,
@@ -12,6 +12,7 @@ import {
   type HandlerProfile,
 } from "../domain/profiles";
 import { Button } from "./ui/button";
+import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 import { Card } from "./ui/card";
 import type { DogIdentifier } from '../data/identifiers';
 import { useFeedback } from "./feedbackContext";
@@ -62,7 +63,6 @@ export function ProfilesManager({
   const { notify } = useFeedback();
 
   const removeHandler = async (profile: HandlerProfile) => {
-    if (!confirm(`${profile.name} wirklich löschen?`)) return;
     try {
       await deleteHandlerProfile(profile.id);
       setMessage("Hundeführer wurde gelöscht.");
@@ -71,7 +71,6 @@ export function ProfilesManager({
     }
   };
   const removeDog = async (profile: DogProfile) => {
-    if (!confirm(`${profile.callName} wirklich löschen?`)) return;
     try {
       await deleteDogProfile(profile.id);
       setMessage("Hund wurde gelöscht.");
@@ -134,7 +133,7 @@ export function ProfilesManager({
                   subtitle={`${calculateAge(item.birthDate) ?? "–"} Jahre${item.club ? ` · ${item.club}` : ""}`}
                   incomplete={!item.birthDate || !item.gender}
                   onEdit={() => setHandler({ ...item })}
-                  onDelete={() => void removeHandler(item)}
+                  onDelete={() => removeHandler(item)}
                 />
               ))}
             </ProfileList>
@@ -172,7 +171,7 @@ export function ProfilesManager({
                 subtitle={`${item.breed || "Rasse noch offen"} · ${calculateAge(item.birthDate) ?? "–"} Jahre · Hund-ID: ${dogCodes.find(c => c.record_id === item.id)?.public_id ?? 'nach Cloud-Abgleich verfügbar'}`}
                 incomplete={!item.birthDate || !item.gender || !item.breed}
                 onEdit={() => setDog({ ...item })}
-                onDelete={() => void removeDog(item)}
+                onDelete={() => removeDog(item)}
               />
             ))}
           </ProfileList>
@@ -232,6 +231,16 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function Age({ value }: { value: string }) { const age = calculateAge(value); return <p className="age-display">Alter: <strong>{age === null ? "–" : `${age} Jahre`}</strong> · automatisch zum heutigen Datum</p>; }
 function FormActions({ onCancel }: { onCancel: () => void }) { return <div className="flex gap-2"><Button className="flex-1">Speichern</Button><Button type="button" variant="ghost" onClick={onCancel}>Abbrechen</Button></div>; }
 function ProfileList({ children, empty }: { children: React.ReactNode; empty: string }) { return <div className="space-y-2">{Children.count(children) ? children : <Card><p className="text-sm text-muted">{empty}</p></Card>}</div>; }
-function ProfileRow({ title, subtitle, incomplete, onEdit, onDelete }: { title: string; subtitle: string; incomplete: boolean; onEdit: () => void; onDelete: () => void }) {
-  return <Card className="profile-row"><div className="min-w-0 flex-1"><h3 className="truncate">{title}</h3><p className="text-sm text-muted">{subtitle}</p>{incomplete ? <span className="badge draft mt-2">Daten ergänzen</span> : null}</div><Button variant="ghost" onClick={onEdit} aria-label={`${title} bearbeiten`}><Pencil /></Button><Button variant="danger" onClick={onDelete} aria-label={`${title} löschen`}><Trash2 /></Button></Card>;
+function ProfileRow({ title, subtitle, incomplete, onEdit, onDelete }: { title: string; subtitle: string; incomplete: boolean; onEdit: () => void; onDelete: () => Promise<void> }) {
+  return (
+    <Card className="profile-row">
+      <div className="min-w-0 flex-1">
+        <h3 className="wrap-anywhere">{title}</h3>
+        <p className="text-sm text-muted">{subtitle}</p>
+        {incomplete ? <span className="badge draft mt-2">Daten ergänzen</span> : null}
+      </div>
+      <Button variant="ghost" size="icon" className="shrink-0" onClick={onEdit} aria-label={`${title} bearbeiten`}><Pencil /></Button>
+      <HoldToConfirmButton compact label={`${title} löschen`} onConfirm={onDelete} />
+    </Card>
+  );
 }

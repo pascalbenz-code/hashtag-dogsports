@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ListPlus, Trash2 } from "lucide-react";
+import { ListPlus } from "lucide-react";
 import {
   formatObstacleFaultDetail,
   OBSTACLE_POSITIONS,
@@ -11,7 +11,7 @@ import type {
   ObstacleFaultDetail,
   ObstacleFaultPosition,
 } from "../domain/types";
-import { Button } from "./ui/button";
+import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 
 interface ObstacleReferencePosition {
   id: Exclude<ObstacleFaultPosition, "position-independent">;
@@ -195,9 +195,13 @@ export function ObstacleFaultDetails({
               <ul>{details.map((detail) => (
                 <li key={detail.id}>
                   <span>{formatObstacleFaultDetail(detail)}</span>
-                  <Button type="button" variant="ghost" aria-label={`${formatObstacleFaultDetail(detail)} entfernen`} onClick={() => onChange(details.filter((candidate) => candidate.id !== detail.id))}>
-                    <Trash2 aria-hidden="true" />
-                  </Button>
+                  <HoldToConfirmButton
+                    compact
+                    label={`${formatObstacleFaultDetail(detail)} entfernen`}
+                    onConfirm={() =>
+                      onChange(details.filter((candidate) => candidate.id !== detail.id))
+                    }
+                  />
                 </li>
               ))}</ul>
             ) : <p className="text-sm text-muted">Noch keine Detailfehler erfasst. Die direkte Eingabe der Fehlerpunkte bleibt möglich.</p>}

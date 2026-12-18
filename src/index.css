@@ -2102,3 +2102,58 @@ html[data-theme="dark"] {
   .app-header:has(.module-nav) .header-brand-button { flex: 0 0 auto; }
   .app-header:has(.module-nav) { padding-block: max(.375rem, env(safe-area-inset-top)) .375rem; }
 }
+
+.app-button.hold-confirm {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: .5rem .875rem;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.app-button.hold-confirm:is(:hover, :active) { transform: none; }
+.hold-confirm::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-bottom: 4px solid currentColor;
+  transform: scaleX(var(--hold-progress, 0));
+  transform-origin: left;
+}
+.hold-confirm svg { flex: none; }
+.hold-confirm-label {
+  display: grid;
+  gap: .125rem;
+  line-height: 1.2;
+  text-align: left;
+}
+.hold-confirm-label > span {
+  font-size: .75rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.app-button.hold-confirm-compact {
+  flex: none;
+  flex-direction: column;
+  gap: .2rem;
+  padding: .4rem .5rem;
+}
+@media (max-width: 48rem) {
+  .result-entry-navigation:has(.hold-confirm) button[type="submit"] {
+    flex: 1 0 calc(100% - 9rem);
+    min-width: 0;
+  }
+}
+@media (max-width: 23rem) {
+  .result-entry-navigation:has(.hold-confirm),
+  .result-entry-navigation:has(.hold-confirm) .app-button { gap: .25rem; }
+  .result-entry-navigation:has(.hold-confirm) .app-button {
+    padding-inline: .375rem;
+    font-size: .875rem;
+  }
+  .result-entry-navigation:has(.hold-confirm) svg { width: 18px; flex: none; }
+}

@@ -113,6 +113,12 @@ Das Ziel für reguläre Bedienelemente sind mindestens 44 CSS-Pixel Höhe. Die A
 
 Sichtbarer Tastaturfokus, dauerhaft sichtbare Feldnamen, Passwortanzeige und passende Autovervollständigung helfen bei der Eingabe. Das Systemfarbschema steuert Hell- und Dunkelmodus. Reduzierte Bewegung deaktiviert CSS-Übergänge und Animationen. Bilder und Schrift sind im PWA-Cache enthalten.
 
+### Löschen durch Gedrückthalten
+
+Löschaktionen verwenden den gemeinsamen `HoldToConfirmButton`. Die Taste zeigt die Haltedauer und den Fortschritt direkt an. Nach 1,2 Sekunden ununterbrochenem Halten führt sie die Aktion einmal aus. Das funktioniert mit Finger, Stift, Maus, Eingabe- und Leertaste. Wer früher loslässt, aus der Taste herauszieht, Escape drückt oder das Fenster wechselt, bricht ab.
+
+Das gilt für Datensätze, aktuelle Eingaben, beide Profilarten, einzelne Detailfehler, das Zurücksetzen der Richterbewertung, das Zurückziehen von Beiträgen und den Vereinsaustritt. Beim Austritt weist die Vereinsseite auf die Entfernung der geteilten Beiträge hin. Der Löschschutz für Profile, die in Ergebnissen verwendet werden, bleibt bestehen.
+
 ### Qualitätssicherung
 
 Die Browserprüfung mit Chromium umfasst 320, 390, 768, 1024, 1280 und 1440 Pixel breite Ansichten je nach Bildschirm. Für die geschützten Bereiche setzt der lokale Browser-Test synthetische Sitzungen und simulierte Supabase-Antworten ein. Die gezeigten Werte stammen aus Testdaten. Die echte Anmeldung und die Synchronisierung mit Supabase wurden mangels Projektkonfiguration nicht live geprüft.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, Newspaper, Search, UsersRound } from "lucide-react";
+import { Building2, LogOut, Newspaper, Search, UsersRound } from "lucide-react";
 import { Button } from "./ui/button";
+import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 import { Card } from "./ui/card";
 import { InviteFriendsButton } from './InviteFriendsButton';
 import * as api from "../data/community";
@@ -210,24 +211,23 @@ export function Community({
                 ✓ Du bist beigetreten. Beiträge sind nur für Mitglieder
                 sichtbar.
               </p>
-              <Button
-                variant="danger"
+              <p className="text-sm text-muted">
+                Beim Austritt werden deine Beiträge in diesem Verein entfernt.
+                Deine privaten Ergebnisse bleiben erhalten.
+              </p>
+              <HoldToConfirmButton
+                key={selected.id}
+                label="Verein verlassen"
+                icon={LogOut}
                 disabled={busy}
-                onClick={() => {
-                  if (
-                    confirm(
-                      "Verein verlassen? Deine in diesem Verein geteilten Beiträge werden entfernt. Deine privaten Ergebnisse bleiben erhalten.",
-                    )
-                  )
-                    void run(async () => {
-                      await api.leaveClub(selected.id, userId);
-                      await refresh();
-                      setMessage("Verein verlassen.");
-                    });
-                }}
-              >
-                Verein verlassen
-              </Button>
+                onConfirm={() =>
+                  run(async () => {
+                    await api.leaveClub(selected.id, userId);
+                    await refresh();
+                    setMessage("Verein verlassen.");
+                  })
+                }
+              />
             </>
           ) : (
             <Button
@@ -552,25 +552,17 @@ export function Community({
                       Vom Mitglied geteilte Ergebniszusammenfassung.
                     </p>
                     {p.user_id === userId ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
+                      <HoldToConfirmButton
+                        label="Beitrag zurückziehen"
                         disabled={busy}
-                        onClick={() => {
-                          if (
-                            confirm(
-                              "Diesen Beitrag aus dem Vereinsfeed zurückziehen?",
-                            )
-                          )
-                            void run(async () => {
-                              await api.withdrawPost(p.id, userId);
-                              await reloadFeed();
-                              setMessage("Beitrag zurückgezogen.");
-                            });
-                        }}
-                      >
-                        Beitrag zurückziehen
-                      </Button>
+                        onConfirm={() =>
+                          run(async () => {
+                            await api.withdrawPost(p.id, userId);
+                            await reloadFeed();
+                            setMessage("Beitrag zurückgezogen.");
+                          })
+                        }
+                      />
                     ) : null}
                   </Card>
                 ))

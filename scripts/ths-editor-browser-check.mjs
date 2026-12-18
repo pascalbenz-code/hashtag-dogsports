@@ -49,7 +49,10 @@ try {
   },{userId});
   page=await context.newPage();page.setDefaultTimeout(8000);
   page.on('pageerror',error=>{errors.push(error.message);console.error('BROWSER_ERROR',error.stack);});
-  page.on('dialog',dialog=>dialog.accept());
+  page.on('dialog',dialog=>{
+    if(dialog.type()==='confirm')errors.push('Unexpected native confirmation: '+dialog.message());
+    return dialog.accept();
+  });
   await page.goto(origin);await page.getByRole('button',{name:'THS',exact:true}).click();
   await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
   await page.locator('input[type=file]').setInputFiles({name:'synthetic-examples.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'#Dogsports',version:3,handlers:[handler,femaleHandler],dogs:[dog],results:reportedExamples}))});
@@ -103,6 +106,7 @@ try {
     await section.locator('.hurdle-rule-list').getByRole('button',{name:rule}).click();
   };
   const created=[];
+  let testedFaultRemoval=false;
   const dismissFeedback = async () => {
     const dismiss=page.getByRole('button',{name:'Meldung schließen',exact:true});
     for(let count=0;count<8 && await dismiss.isVisible();count++)await dismiss.click();
@@ -112,8 +116,19 @@ try {
   for(const [index,test] of matrixCases.entries()){
     const input=test.input,hl=input.className==='VDH-HL';
     await page.getByRole('button',{name:'Neuer Eintrag',exact:true}).click();
-    await page.getByRole('button',{name:'Eingaben löschen',exact:true}).click();
-    await dismissFeedback();
+    if(index===0){
+      const clear=page.getByRole('button',{name:'Eingaben löschen',exact:true});
+      const selected=page.getByRole('combobox',{name:/^Hundeführer/});
+      await page.getByRole('button',{name:'Schritt 1 von 3: Zuordnung',exact:true}).click();
+      await selected.selectOption(input.handlerId);
+      await clear.tap();
+      await clear.press('Enter',{delay:300});
+      assert.equal(await selected.inputValue(),input.handlerId,'Short presses must keep all inputs');
+      await clear.press('Space',{delay:1400});
+      assert.equal(await selected.inputValue(),'','Holding Space clears inputs');
+      assert.equal((await readResults()).length,2,'Clearing must preserve saved results');
+      await dismissFeedback();
+    }
     await page.getByRole('combobox',{name:/^Hundeführer/}).selectOption(input.handlerId);
     await page.getByRole('combobox',{name:/^Hund(?!eführer)/}).selectOption(input.dogId);
     await forwardWithoutSave();
@@ -135,6 +150,22 @@ try {
       if(hl||input.className==='VDH-DK')await page.getByLabel(/^Leinenstatus/).nth(runIndex).selectOption(input[`${key}Leash`]);
     }
     if(test.details && !hl){
+      if(!testedFaultRemoval){
+        for(const [section,position,rule] of [
+          ['Hürdenfehler im Detail','hurdle-2',/Stange abgeworfen/],
+          ['Slalomfehler im Detail','gate-2',/Streckentor nicht durchlaufen/],
+          ['Hindernislauffehler im Detail','plank',/Seitliches Abspringen/],
+        ]){
+          await addFault(section,0,position,rule);
+          const remove=page.locator(`section[aria-label="${section}"]`).getByRole('button',{name:/ entfernen$/});
+          await remove.tap();
+          assert.equal(await remove.count(),1);
+          await remove.press('Enter',{delay:1400});
+          assert.equal(await remove.count(),0);
+        }
+        testedFaultRemoval=true;
+        console.log('HOLD_CLEAR_AND_DETAIL_REMOVAL_OK');
+      }
       await addFault('Hürdenfehler im Detail',0,'hurdle-2',/Stange abgeworfen/);
       await addFault('Slalomfehler im Detail',0,'gate-2',/Streckentor nicht durchlaufen/);
       await addFault('Hindernislauffehler im Detail',0,'plank',/Seitliches Abspringen/);
@@ -155,6 +186,7 @@ try {
     created.push({test,saved});
     console.log('CREATED',index+1,input.className,test.total,test.qualis.join(',')||'none');
   }
+  assert(testedFaultRemoval);
   for(const [index,{test,saved}] of created.entries()){
     await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
     await page.locator('button[data-swipe-card]').filter({has:page.getByRole('heading',{name:saved.event,exact:true})}).tap();
