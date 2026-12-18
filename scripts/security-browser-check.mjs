@@ -140,13 +140,46 @@ try{
  await page.screenshot({path:'/tmp/dogsports-module-tiles-dark.png',fullPage:true});
  await page.emulateMedia({colorScheme:'light'});
  await page.waitForTimeout(300);
+ async function checkNamePill(tab){
+  const nav=page.locator('.module-nav');
+  const current=nav.locator('button[aria-current="page"]');
+  assert.equal(await current.count(),1);
+  assert.equal(await current.getAttribute('aria-label'),tab);
+  // A theme or motion change can cancel a transition and replace it.
+  await page.waitForFunction(()=>!document.querySelector('.module-nav')
+   .getAnimations({subtree:true}).some(animation=>animation.playState==='running'));
+  const layout=await nav.evaluate(root=>{
+   const active=root.querySelector('button[aria-current]');
+   const button=active.getBoundingClientRect();
+   const pill=root.querySelector('.module-nav-pill').getBoundingClientRect();
+   const label=active.querySelector('.module-nav-name');
+   return {
+    aligned:['left','right','top','bottom'].every(edge=>Math.abs(pill[edge]-button[edge])<1),
+    targets:[...root.querySelectorAll('button')].filter(el=>el.offsetWidth>=44 && el.offsetHeight>=44).length,
+    fits:label.clientWidth>0 && label.scrollWidth<=label.clientWidth && label.scrollHeight<=label.clientHeight,
+    name:label.innerText,
+   };
+  });
+  assert(layout.aligned,`Name pill misaligned for ${tab}`);
+  assert.equal(layout.targets,5);
+  assert(layout.fits && tab.toLowerCase().includes(layout.name.toLowerCase()) && layout.name.length>0,`Invalid label for ${tab}`);
+ }
  for(const module of ['THS','IBGH']){
   await page.getByRole('button',{name:module,exact:true}).press('Enter');
-  for(const tab of ['Dashboard','Leistungsrichter','Ergebnisse','Neuer Eintrag','Statistik']){
-   await page.getByRole('button',{name:tab,exact:true}).click();
-   assert.equal((await page.locator('.header-brand-button').innerText()).trim(),`MODUL ${module}`);
-   assert.equal(await page.locator('.header-brand-button .crumb').count(),0);
+  const nav=page.getByRole('navigation',{name:`Navigation ${module}`});
+  for(const width of [320,390,1280]){
+   await page.setViewportSize({width,height:844});
+   await page.emulateMedia({colorScheme:width===320?'dark':'light',reducedMotion:width===390?'no-preference':'reduce'});
+   for(const tab of ['Dashboard','Leistungsrichter','Ergebnisse','Neuer Eintrag','Statistik']){
+    const target=nav.getByRole('button',{name:tab,exact:true});
+    if(width===1280)await target.press('Enter');
+    else await target.tap();
+    await checkNamePill(tab);
+    assert.equal((await page.locator('.header-brand-button').innerText()).trim(),`MODUL ${module}`);
+    assert.equal(await page.locator('.header-brand-button .crumb').count(),0);
+   }
   }
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'no-preference'});
   for(const width of [320,390]){
    await page.setViewportSize({width,height:844});
    await page.waitForTimeout(300);
@@ -161,6 +194,9 @@ try{
  await page.getByRole('button',{name:'Neuer Eintrag',exact:true}).click();
  await page.getByRole('heading',{name:'Ergebnis erfassen'}).waitFor();
  await page.waitForTimeout(300);
+ const stepBar=await page.locator('.result-entry-navigation').boundingBox();
+ const moduleBar=await page.locator('.module-nav').boundingBox();
+ assert(stepBar.y+stepBar.height<moduleBar.y,'Step buttons must clear the floating navigation');
  const editorSize=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,form:document.querySelector('.result-entry-step').getBoundingClientRect().width}));
  assert(editorSize.scroll<=editorSize.width,`horizontal overflow: ${JSON.stringify(editorSize)}`);
  assert(editorSize.form<=editorSize.width && editorSize.form>editorSize.width*0.7,`invalid form width: ${JSON.stringify(editorSize)}`);
@@ -176,6 +212,7 @@ try{
  await page.getByRole('button',{name:'Dashboard',exact:true}).click();
  await swipe('.app-swipe-surface',300,100);
  await page.getByRole('heading',{name:/Unterordnung VDH-VK1/}).waitFor();
+ await checkNamePill('Leistungsrichter');
  console.log('MOBILE_LAYOUT_AND_SWIPE_OK',JSON.stringify(editorSize));
  await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
  const stamp='2026-05-10T10:00:00Z';
@@ -223,6 +260,7 @@ try{
  assert.equal(scale.y,1);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await page.getByRole('heading',{name:'Ergebnis erfassen'}).waitFor();
+ await checkNamePill('Neuer Eintrag');
  await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
  await resultCard.waitFor();
  console.log('REVERSE_SWIPE_PRESERVES_SCALE',JSON.stringify(scale));

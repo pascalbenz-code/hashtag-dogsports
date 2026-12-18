@@ -1,7 +1,7 @@
 export type SportModule = "ths" | "ibgh";
 export type Tab = "dashboard" | "judge" | "results" | "new" | "stats";
 
-const TAB_ORDER: readonly Tab[] = [
+export const TAB_ORDER: readonly Tab[] = [
   "dashboard",
   "judge",
   "results",

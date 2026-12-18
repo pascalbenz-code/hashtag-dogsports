@@ -11,12 +11,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   ArrowLeft,
   ArrowRight,
-  BarChart3,
   ClipboardList,
   ChevronRight,
   Cloud,
   Eraser,
-  Home,
   Medal,
   Plus,
   Save,
@@ -53,6 +51,7 @@ import { SlalomFaultDetails } from "./components/SlalomFaultDetails";
 import { ObstacleFaultDetails } from "./components/ObstacleFaultDetails";
 import { ProfilesManager } from "./components/ProfilesManager";
 import { ShareResultDialog } from "./components/ShareResultDialog";
+import { ModuleNavigation } from "./components/ModuleNavigation";
 import { NotificationBell } from "./components/NotificationBell";
 import { loadOwnIdentifiers, type DogIdentifier } from "./data/identifiers";
 import { dashboardPreferenceKey, readHiddenModules } from "./domain/dashboardPreferences";
@@ -440,44 +439,13 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
           </span> : null}
         </button>
         {sportModule && contentVisible ? (
-          <nav
-            className="module-nav"
-            aria-label={`Navigation ${sportModule.toUpperCase()}`}
-          >
-            <Nav
-              active={tab === "dashboard"}
-              icon={<Home />}
-              label="Dashboard"
-              compactLabel="Start"
-              onClick={() => navigate("dashboard")}
-            />
-            <Nav
-              active={tab === "judge"}
-              icon={<Scale />}
-              label="Leistungsrichter"
-              compactLabel="Richter"
-              onClick={() => navigate("judge")}
-            />
-            <Nav
-              active={tab === "results"}
-              icon={<ClipboardList />}
-              label="Ergebnisse"
-              onClick={() => navigate("results")}
-            />
-            <Nav
-              active={tab === "new"}
-              icon={<Plus />}
-              label="Neuer Eintrag"
-              compactLabel="Neu"
-              onClick={() => (sportModule === "ths" ? open() : navigate("new"))}
-            />
-            <Nav
-              active={tab === "stats"}
-              icon={<BarChart3 />}
-              label="Statistik"
-              onClick={() => navigate("stats")}
-            />
-          </nav>
+          <ModuleNavigation
+            sportModule={sportModule}
+            tab={tab}
+            onNavigate={(next) =>
+              next === "new" && sportModule === "ths" ? open() : navigate(next)
+            }
+          />
         ) : null}
         <div className="header-actions">
           {cloud.user ? <NotificationBell userId={cloud.user.id} openCommunity={() => togglePanel("community")} /> : null}
@@ -2007,35 +1975,6 @@ function Qualis({ list }: { list: Qualification[] }) {
         </span>
       ))}
     </div>
-  );
-}
-function Nav({
-  active,
-  icon,
-  label,
-  compactLabel,
-  onClick,
-}: {
-  active: boolean;
-  icon: React.ReactNode;
-  label: string;
-  compactLabel?: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={active ? "active" : ""}
-      aria-label={label}
-      aria-current={active ? "page" : undefined}
-      onClick={() => {
-        if (!active) onClick();
-      }}
-    >
-      {icon}
-      <span className="nav-compact">{compactLabel ?? label}</span>
-      <span className="nav-full">{label}</span>
-    </button>
   );
 }
 function Mini({

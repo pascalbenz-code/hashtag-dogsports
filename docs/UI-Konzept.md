@@ -28,8 +28,8 @@ Apple nutzt abgestufte Textstile und unterstützt dynamische Schriftgrößen. F�
 | Abschnitt | 24 px | Verlauf und Bestleistungen |
 | Gruppentitel | 18 px | Zuordnung, Übungen, Kontodaten |
 | Fließtext und Eingabe | 16 px | Lesen und direktes Bearbeiten |
-| Aktion und Erklärung | 14–15 px | Feldnamen, Tasten, ergänzende Hinweise |
-| Kompakte Information | 12–13 px | Navigation, Status und kurze Metadaten |
+| Aktion und Erklärung | 14–15 px | Feldnamen, Tasten, aktiver Navigationspunkt, ergänzende Hinweise |
+| Kompakte Information | 12–13 px | Schmale Navigation, Status und kurze Metadaten |
 | Kennzahl | 32–56 px | Turnieranzahl und Gesamtwertung |
 
 Die Überschriften verwenden etwa 1,18 Zeilenhöhe und leicht engere Laufweite. Fließtext erhält meist 1,5 Zeilenhöhe. Für Zeiten und Punkte bleiben Ziffernbreiten konstant. So lässt sich eine geänderte Wertung leichter mit der vorherigen vergleichen.
@@ -85,7 +85,9 @@ Auf dem Desktop belegt das Foto 52 Prozent der Breite. Die Formularbreite endet 
 
 ### Navigation
 
-Die Startseite führt zu THS und IBGH. Innerhalb eines Moduls bleiben fünf Ziele in stabiler Reihenfolge verfügbar. Unter 71 rem liegt die Navigation unten, damit sie mit dem Daumen erreichbar ist. Auf breiten Bildschirmen sitzt sie in der Kopfzeile. Fläche, Schriftgewicht und Markup kennzeichnen die aktive Seite. Profile und Kontostatus gehören zu beiden Modulen.
+Die Startseite führt zu THS und IBGH. Innerhalb eines Moduls bleiben fünf Ziele in stabiler Reihenfolge verfügbar. Unter 71 rem schwebt die Leiste über dem unteren Bildschirmrand. Die Schritttasten der Ergebniserfassung halten darüber Abstand. Auf breiten Bildschirmen sitzt die Leiste in der Kopfzeile. Profile und Kontostatus gehören zu beiden Modulen.
+
+Die Liquid-Glass-Leiste kombiniert einen weichgezeichneten Hintergrund mit Lichtkanten. Die blaue Kapsel („Name Pill“) zeigt den Namen des aktiven Ziels und gleitet bei einem Wechsel zum neuen Symbol. Die vier übrigen Symbole behalten mindestens 44 × 44 CSS-Pixel Bedienfläche. Bei wenig Platz werden „Leistungsrichter“ und „Neuer Eintrag“ zu „Richter“ und „Neu“. Für assistive Technik bleiben die Namen vollständig und das aktive Ziel ist mit `aria-current="page"` markiert. Tippen, Tastatur, Wischen und der Browserverlauf verwenden denselben Navigationszustand.
 
 ## 04 · Erfassen und auswerten
 
