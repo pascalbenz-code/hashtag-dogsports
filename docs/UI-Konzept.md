@@ -38,7 +38,7 @@ Die Überschriften verwenden etwa 1,18 Zeilenhöhe und leicht engere Laufweite. 
 
 Ein 4-Pixel-Grundraster verbindet kleine und große Gruppen. Zwischen Feldname und Eingabe liegen etwa 6–8 Pixel, zwischen verwandten Elementen 12–16 Pixel, innerhalb einer Karte meist 20 Pixel und zwischen Hauptabschnitten 24 Pixel. Die Außenränder wachsen von 16 auf 32 Pixel. Die Inhaltsbreite endet bei 68 rem, die kompakteren Profil-, Cloud- und Richteransichten bei 48 rem.
 
-Eingaben nutzen Radien von 12–14 Pixeln. Karten mit mehreren Elementen erhalten 20 Pixel, große Fotokarten 24 Pixel. Kreisflächen kennzeichnen einzelne Symbolaktionen. Die stärkere Rundung der Navigation grenzt sie von den Daten ab.
+Einzeilige Felder, Auswahllisten und Schaltflächen haben die Kapselform der Navigation. Mehrzeilige Eingaben und eingebettete Bereiche erhalten 16 Pixel Radius, Karten 24 Pixel und Dialoge 30 Pixel. Einzelne Symbolaktionen sitzen in Kreisen. So bleibt die Form auch bei unterschiedlichen Textlängen erkennbar.
 
 ## 02 · Markenfarben und Material
 
@@ -67,9 +67,15 @@ Die Werte beruhen auf der relativen sRGB-Luminanz. Der Quotient ergibt sich aus 
 | Cyan auf #1B1E20 | 9,66 zu 1 | Aktion im Dunkelmodus |
 | Neutralblau auf #1B1E20 | 8,75 zu 1 | Ergänzende Informationen |
 
-### Tiefe mit einer Aufgabe
+### Liquid Glass in der gesamten App
 
-Angelehnt an Apples Materialprinzip erhält die schwebende mobile Navigation einen leicht transparenten Hintergrund mit Weichzeichnung. Bei reduzierter Transparenz und ohne Unterstützung bleibt sie deckend. Formulare, Tabellen und Wertungen stehen auf ruhigen Flächen. Statusangaben wie „Entwurf“ oder „Vollständig“ sind ausgeschrieben. Farbe ergänzt die Information.
+Die Lichtkante, die blauen Akzente und die aktive Kapsel der Navigation verbinden Anmeldung, Modulauswahl, THS, IBGH, Profile, Cloud, Einstellungen und Community. Drei Ebenen bestimmen die Wirkung.
+
+- **Dialoge und schwebende Leisten** zeichnen den Inhalt dahinter weich. Die stärker getönte Dialogfläche hält längere Texte gut lesbar. Meldungen zum Backup verwenden denselben Dialograhmen wie Teilen und Benachrichtigungen.
+- **Karten und Tabellen** lassen den ruhigen Farbverlauf der Seite durchscheinen. Ein feiner Rand und ein flacher Schatten trennen Gruppen. Lange Listen benötigen keinen eigenen Weichzeichner pro Zeile.
+- **Felder und Eingaben** wirken leicht eingelassen. Beim Bearbeiten markieren ein blauer Ring und eine deckende Fläche den Fokus. Große Wertungen behalten ihren dunklen Hintergrund und tabellarische Ziffern.
+
+Bei reduziertem Transparenzeffekt oder erhöhter Kontrastpräferenz erhalten die Flächen deckende Farben. Auch ohne Unterstützung für Weichzeichnung bleiben schwebende Leisten und Dialoge deckend. Statusangaben wie „Entwurf“ oder „Vollständig“ sind ausgeschrieben.
 
 ## 03 · Einstieg und Orientierung
 
@@ -81,13 +87,15 @@ Die drei KI-generierten Motive zeigen Sprung, Fußarbeit und Slalom bei ähnlich
 
 ### Anmeldung
 
-Auf dem Desktop belegt das Foto 52 Prozent der Breite. Die Formularbreite endet bei 26 rem. Bis einschließlich 800 Pixel steht das Foto über dem Formular. Im Hilfedialog lassen sich Systemdarstellung, Hellmodus oder Dunkelmodus auswählen. Der Bildwechsel erfolgt bewusst per Taste, ohne Zeitdruck. Die Hilfe öffnet einen nativen Dialog. Formulare für Registrierung, Anmeldung und Rücksetzung übernehmen die eingegebene Adresse. Das Passwort wird beim Wechsel verworfen.
+Auf dem Desktop belegt das Foto 51 Prozent des Inhaltsbereichs. Die Anmeldekarte ist bis zu 31,5 rem breit. Bis einschließlich 800 Pixel überlappt sie den unteren Bildrand. Im Hilfedialog lassen sich Systemdarstellung, Hellmodus oder Dunkelmodus auswählen. Der Bildwechsel erfolgt bewusst per Taste, ohne Zeitdruck. Die Hilfe öffnet einen nativen Dialog. Formulare für Registrierung, Anmeldung und Rücksetzung übernehmen die eingegebene Adresse. Das Passwort wird beim Wechsel verworfen.
 
 ### Navigation
 
 Die Startseite führt zu THS und IBGH. Innerhalb eines Moduls bleiben fünf Ziele in stabiler Reihenfolge verfügbar. Unter 71 rem schwebt die Leiste über dem unteren Bildschirmrand. Die Schritttasten der Ergebniserfassung halten darüber Abstand. Auf breiten Bildschirmen sitzt die Leiste in der Kopfzeile. Profile und Kontostatus gehören zu beiden Modulen.
 
 Die Liquid-Glass-Leiste kombiniert einen weichgezeichneten Hintergrund mit Lichtkanten. Die blaue Kapsel („Name Pill“) zeigt den Namen des aktiven Ziels und gleitet bei einem Wechsel zum neuen Symbol. Die vier übrigen Symbole behalten mindestens 44 × 44 CSS-Pixel Bedienfläche. Bei wenig Platz werden „Leistungsrichter“ und „Neuer Eintrag“ zu „Richter“ und „Neu“. Für assistive Technik bleiben die Namen vollständig und das aktive Ziel ist mit `aria-current="page"` markiert. Tippen, Tastatur, Wischen und der Browserverlauf verwenden denselben Navigationszustand.
+
+Bei der Ergebniserfassung zeigt die aktive Kapsel auf kleinen Bildschirmen Nummer und Namen des Schritts. Die anderen Schritte bleiben als nummerierte Tasten erreichbar. Auch Profilarten, Vereinsansichten und Prüfungsstufen nutzen die blaue Auswahlkapsel. Die Beschriftung bleibt dort für alle Optionen sichtbar.
 
 ## 04 · Erfassen und auswerten
 
@@ -109,9 +117,13 @@ Beim digitalen Leistungsrichter steht die laufende Summe neben der Prüfungsstuf
 
 ### Interaktion im Browser
 
-Das Ziel für reguläre Bedienelemente sind mindestens 44 CSS-Pixel Höhe. Die Anmeldung nutzt 54 Pixel. Die kompakteren Bildwähler haben mindestens 28 Pixel Breite und 44 Pixel Höhe. Apples verbreitete Empfehlung von 44 × 44 pt für iOS dient als Orientierung. WCAG 2.2 unterscheidet beim AA-Kriterium 2.5.8 eine Mindestgröße von 24 × 24 CSS-Pixeln mit Ausnahmen und beim AAA-Kriterium 2.5.5 die erweiterte Größe von 44 × 44 CSS-Pixeln.
+Das Ziel für reguläre Bedienelemente sind mindestens 44 CSS-Pixel Höhe. Die Anmeldung nutzt 54 Pixel. Die Bildwähler sind mobil mindestens 28 × 34 Pixel groß und auf dem Desktop mindestens 32 × 44 Pixel. Apples verbreitete Empfehlung von 44 × 44 pt für iOS dient als Orientierung. WCAG 2.2 unterscheidet beim AA-Kriterium 2.5.8 eine Mindestgröße von 24 × 24 CSS-Pixeln mit Ausnahmen und beim AAA-Kriterium 2.5.5 die erweiterte Größe von 44 × 44 CSS-Pixeln.
 
 Sichtbarer Tastaturfokus, dauerhaft sichtbare Feldnamen, Passwortanzeige und passende Autovervollständigung helfen bei der Eingabe. Das Systemfarbschema steuert Hell- und Dunkelmodus. Reduzierte Bewegung deaktiviert CSS-Übergänge und Animationen. Bilder und Schrift sind im PWA-Cache enthalten.
+
+### Backup importieren
+
+Bei gleichen IDs ist „Vorhandene überspringen“ die hervorgehobene Option. „Vorhandene ersetzen“ überschreibt die übereinstimmenden Datensätze. Beide Optionen übernehmen neue Datensätze. „Abbrechen“ und Escape beenden die Auswahl ohne Import. Nach Abschluss zeigt die App die Anzahl neuer, ersetzter und übersprungener Einträge.
 
 ### Löschen durch Gedrückthalten
 
@@ -141,6 +153,6 @@ Die Browserprüfung mit Chromium umfasst 320, 390, 768, 1024, 1280 und 1440 Pixe
 
 ### Umsetzung im Projekt
 
-Die zentralen Farbrollen, Textstile und Komponentenregeln liegen in `src/index.css`, der Einstieg in `src/access.css`. Gemeinsame Karten und Schaltflächen liegen in `src/components/ui`. Änderungen an Eingabefeldern immer auch im Richterformular und mit langen deutschen Namen prüfen. Neue lokale Medientypen müssen in die Cache-Regeln in `vite.config.ts` aufgenommen werden.
+Die zentralen Farbrollen, Textstile und Layouts liegen in `src/index.css`. `src/glass.css` definiert die gemeinsamen Glasflächen, Eingabefelder und Auswahlzustände. Die Navigation in `src/module-navigation.css` und der Einstieg in `src/access.css` verwenden dieselben Variablen. Gemeinsame Karten und Schaltflächen liegen in `src/components/ui`. Änderungen an Eingabefeldern immer auch im Richterformular und mit langen deutschen Namen prüfen. Neue lokale Medientypen müssen in die Cache-Regeln in `vite.config.ts` aufgenommen werden.
 
 **Offene Prüfungen vor einer Freigabe.** Auf realen iPhones in Safari und als installierte PWA testen, einschließlich Bildschirmtastatur, VoiceOver und großer Schrift. Die Kontraststichprobe und die Browserchecks sind keine vollständige WCAG-Konformitätsprüfung.

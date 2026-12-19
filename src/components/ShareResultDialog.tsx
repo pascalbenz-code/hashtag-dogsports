@@ -52,7 +52,7 @@ export function ShareResultDialog({
   return (
     <dialog
       ref={dialog}
-      className="community-dialog"
+      className="app-dialog"
       aria-labelledby="share-result-title"
       onCancel={(e) => {
         e.preventDefault();

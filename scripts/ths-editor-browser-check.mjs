@@ -50,12 +50,13 @@ try {
   page=await context.newPage();page.setDefaultTimeout(8000);
   page.on('pageerror',error=>{errors.push(error.message);console.error('BROWSER_ERROR',error.stack);});
   page.on('dialog',dialog=>{
-    if(dialog.type()==='confirm')errors.push('Unexpected native confirmation: '+dialog.message());
-    return dialog.accept();
+    errors.push('Unexpected native dialog: '+dialog.message());
+    return dialog.dismiss();
   });
   await page.goto(origin);await page.getByRole('button',{name:'THS',exact:true}).click();
   await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
   await page.locator('input[type=file]').setInputFiles({name:'synthetic-examples.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'#Dogsports',version:3,handlers:[handler,femaleHandler],dogs:[dog],results:reportedExamples}))});
+  await page.getByRole('dialog',{name:'Import abgeschlossen'}).getByRole('button',{name:'Fertig'}).click();
   await page.getByText('2 Datensätze',{exact:true}).waitFor();
   const readResults = () => page.evaluate(() => new Promise((resolve,reject) => {
     const request = indexedDB.open('dogsport');

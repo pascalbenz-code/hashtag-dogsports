@@ -2,7 +2,7 @@ import { Card } from "./ui/card";
 
 function ForecastValue({ label, value }: { label: string; value: string }) {
   return (
-    <div className="statistics-forecast-value rounded-xl border border-black/8 p-4">
+    <div className="statistics-forecast-value p-4">
       <span className="label">{label}</span>
       <strong className="block text-xl">{value}</strong>
     </div>

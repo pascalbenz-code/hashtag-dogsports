@@ -19,7 +19,7 @@ export function ResultEntryProgress({
       aria-label="Fortschritt Ergebniserfassung"
     >
       <ol>
-        {steps.map((item, index) => {
+        {steps.map((item) => {
           const active = item.step === step;
           const completed = item.step < step;
           return (
@@ -40,9 +40,6 @@ export function ResultEntryProgress({
                 </span>
                 <span className="result-entry-step-label">{item.label}</span>
               </button>
-              {index < steps.length - 1 ? (
-                <span className="result-entry-step-connector" aria-hidden="true" />
-              ) : null}
             </li>
           );
         })}

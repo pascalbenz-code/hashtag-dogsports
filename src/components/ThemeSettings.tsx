@@ -98,7 +98,7 @@ export function ThemeSettings({
         {DASHBOARD_MODULES.map((m) => (
           <label
             key={m.id}
-            className="flex items-center gap-3 rounded-xl border p-3"
+            className="flex items-center gap-3 glass-inset p-3"
           >
             <input
               type="checkbox"

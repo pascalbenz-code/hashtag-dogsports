@@ -207,6 +207,17 @@ try{
  },{start,end});
  await swipe('.result-entry-step',300,110);
  await page.getByRole('heading',{name:/Schritt 2:/}).waitFor();
+ const stepTrack=page.locator('.result-entry-progress ol');
+ await page.waitForFunction(()=>!document.querySelector('.result-entry-progress')
+  .getAnimations({subtree:true}).some(animation=>animation.playState==='running'));
+ assert(await stepTrack.evaluate(track=>{
+  const active=track.querySelector('[aria-current="step"]');
+  const label=active.querySelector('.result-entry-step-label');
+  const lens=getComputedStyle(track,'::before');
+  return label.clientWidth>0 && label.scrollWidth<=label.clientWidth &&
+   Math.abs(parseFloat(lens.width)-active.offsetWidth)<1 &&
+   Math.abs(parseFloat(lens.left)-active.parentElement.offsetLeft)<1;
+ }),'Mobile step must show the full active label inside the selection pill');
  await swipe('.result-entry-step',100,300);
  await page.getByRole('heading',{name:/Schritt 1:/}).waitFor();
  await page.getByRole('button',{name:'Dashboard',exact:true}).click();
@@ -241,15 +252,36 @@ try{
  const stamp='2026-05-10T10:00:00Z';
  const result={id:'local-result',date:'2026-05-10',competitionType:'Vereinsprüfung',event:'=1+1',handlerId:'h',dogId:'d',dog:'Local Dog',handler:'Local Handler',className:'FCI-VK3',obedience:55,hurdles:{time:12.03,faults:0},slalom:{time:14.01,faults:4},obstacle:{time:9.44,faults:2},notes:'',createdAt:stamp,updatedAt:stamp};
  const backup={app:'#Dogsports',version:3,results:[result],handlers:[{id:'h',name:'Local Handler',birthDate:'1990-01-01',gender:'male',club:'Local',membershipNumber:'',createdAt:stamp,updatedAt:stamp}],dogs:[{id:'d',callName:'Local Dog',kennelName:'',breed:'Mixed',birthDate:'2021-01-01',gender:'male',performanceRecordId:'',chipNumber:'',studbookNumber:'',createdAt:stamp,updatedAt:stamp}]};
- const dialogs=[];
  page.on('dialog',async dialog=>{
-  if(dialog.type()==='confirm')errors.push('Unexpected native confirmation: '+dialog.message());
-  dialogs.push(dialog.message());
-  await dialog.accept();
+  errors.push('Unexpected native dialog: '+dialog.message());
+  await dialog.dismiss();
  });
- await page.locator('input[type=file]').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+ const uploadBackup=(data)=>page.locator('input[type=file]').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+ const imported=page.getByRole('dialog',{name:'Import abgeschlossen',exact:true});
+ const conflict=page.getByRole('dialog',{name:'Vorhandene Datensätze',exact:true});
+ const finishImport=async expected=>{
+  await imported.getByText(expected).waitFor();
+  await imported.getByRole('button',{name:'Fertig'}).click();
+  await imported.waitFor({state:'detached'});
+ };
+ await uploadBackup(backup);
+ await finishImport(/3 neu/);
  await page.getByText('1 Datensätze',{exact:true}).waitFor();
- assert(dialogs.some(x=>x.includes('3 neu')));
+ await uploadBackup(backup);
+ await conflict.getByText(/3 Datensätze/).waitFor();
+ assert(await conflict.evaluate(el=>el.matches(':modal') && el.contains(document.activeElement)),
+  'The conflict dialog must have modal keyboard focus');
+ await page.keyboard.press('Escape');
+ await conflict.waitFor({state:'detached'});
+ await uploadBackup(backup);
+ await conflict.getByRole('button',{name:'Vorhandene überspringen'}).click();
+ await finishImport(/3 übersprungen/);
+ await uploadBackup(backup);
+ await conflict.getByRole('button',{name:'Vorhandene ersetzen'}).click();
+ await finishImport(/3 ersetzt/);
+ await uploadBackup({app:'unknown'});
+ await page.getByRole('dialog',{name:'Import fehlgeschlagen'}).getByRole('button',{name:'Schließen'}).click();
+ console.log('BACKUP_IMPORT_DIALOGS_OK');
  const resultCard=page.locator('button[data-swipe-card]').first();
  await resultCard.scrollIntoViewIfNeeded();
  const box=await resultCard.boundingBox();

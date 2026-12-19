@@ -75,7 +75,7 @@ export function NotificationBell({
       </button>
       <dialog
         ref={dialog}
-        className="community-dialog"
+        className="app-dialog"
         aria-labelledby="notifications-title"
       >
         <h2 id="notifications-title">Benachrichtigungen</h2>
@@ -118,7 +118,7 @@ export function NotificationBell({
         ) : (
           <ul className="space-y-3">
             {data.events.map((n) => (
-              <li key={n.id} className="rounded-xl border p-3">
+              <li key={n.id} className="glass-inset p-3">
                 <p className="font-bold">
                   {n.dogsports_clubs.name}{" "}
                   {n.created_at > data.cursor ? "· Ungelesen" : ""}

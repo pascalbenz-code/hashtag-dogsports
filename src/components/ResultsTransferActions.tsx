@@ -17,7 +17,7 @@ export function ResultsTransferActions({
 
   return (
     <Card
-      className="results-transfer-actions space-y-3 border-dashed p-4 shadow-none"
+      className="results-transfer-actions space-y-3"
       aria-labelledby={titleId}
     >
       <div className="results-transfer-copy">

@@ -1,14 +1,18 @@
 .access {
   display: grid;
-  grid-template-columns: 52% minmax(0, 1fr);
+  --gutter: clamp(.875rem, 1.5vw, 1.875rem);
+  grid-template-columns: 51% minmax(0, 1fr);
+  padding: var(--gutter);
   min-height: 100svh;
-  background: var(--surface);
 }
 .sport-gallery {
   position: sticky;
-  top: 0;
+  top: var(--gutter);
+  border-radius: 2rem;
+  overflow: hidden;
+  box-shadow: var(--glass-depth);
   isolation: isolate;
-  height: 100svh;
+  height: calc(100svh - 2 * var(--gutter));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -65,14 +69,16 @@
   height: 46px;
   border: 1px solid #ffffff70;
   background: #ffffff17;
-  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 2px #ffffff57, 0 2px 6px #0001;
 }
 .gallery-controls > button:hover { background: #ffffff40; }
 .access-panel {
   display: flex;
   flex-direction: column;
-  padding: max(1.75rem, env(safe-area-inset-top)) 3.25vw max(1.5rem, env(safe-area-inset-bottom));
-  gap: 2rem;
+  padding: max(.375rem, env(safe-area-inset-top)) 2.5vw max(.375rem, env(safe-area-inset-bottom));
+  gap: 1.5rem;
+  justify-content: center;
+  min-width: 0;
 }
 .help {
   align-self: flex-end;
@@ -89,8 +95,14 @@
 }
 .security svg { width: 17px; }
 .security:hover { color: var(--primary); }
-.access-content { width: min(100%, 26rem); margin: auto; }
-.app-icon { margin-bottom: 1.75rem; filter: drop-shadow(0 5px 8px #1776a725); }
+.access-content {
+  width: min(100%, 31.5rem);
+  margin: auto;
+  padding: clamp(1.5rem, 3vw, 2.875rem);
+}
+.access .access-content { border-radius: 2rem; }
+.access-input button { border-radius: 50%; }
+.app-icon { margin-bottom: 1.25rem; filter: drop-shadow(0 5px 8px #1776a725); }
 .access h1 { font-size: clamp(1.875rem, 2.8vw, 2.5rem); }
 .access-form > p, .access-switch, .access dialog p:not(.cloud-message) { color: var(--text-muted); margin-top: .625rem; }
 .access-form fieldset { margin-top: 2rem; }
@@ -103,12 +115,8 @@
   min-height: 54px;
   padding: 0 .875rem;
   color: var(--text-muted);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface-muted);
 }
 .access-input + label { margin-top: 1.25rem; }
-.access-input:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px #31abe433; }
 .access-input input { min-width: 0; flex: 1; height: 50px; color: var(--text); outline: none; }
 .access-input input::placeholder { color: var(--text-muted); }
 .access-input button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -.65rem; }
@@ -123,38 +131,85 @@
   max-height: 88dvh;
   overflow: auto;
   margin: auto;
-  background: var(--surface);
   color: inherit;
-  padding: 1.75rem;
-  border-radius: 24px;
 }
-.access dialog::backdrop { background: #06142180; backdrop-filter: blur(6px); }
 .access dialog form[method="dialog"] button { width: 44px; float: right; margin: -.5rem; }
 .access dialog h3 { margin-top: 1.5rem; }
+
+.gallery-pages {
+  padding: 0 .4rem;
+  border-radius: 999px;
+  background: #0715204d;
+  border: 1px solid #ffffff59;
+  box-shadow: inset 0 1px 2px #ffffff30;
+}
+.gallery-pages, .gallery-controls > button {
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+.gallery-pages button { border-radius: 999px; }
+.gallery-pages button::before { margin: auto; }
+.gallery-controls button:focus-visible { outline-color: #fff; }
+@media (min-width: 801px) and (max-height: 860px) {
+  .access { --gutter: .875rem; }
+  .access-panel { gap: .75rem; padding-block: 0; }
+  .app-icon { width: 48px; margin-bottom: .95rem; }
+  .access-content { padding-block: 1.75rem; }
+  .access-form fieldset { margin-top: 1.5rem; }
+  .access-input + label { margin-top: .875rem; }
+  .forgot + .submit-access, .access-switch { margin-top: .5rem; }
+}
 @media (max-width: 800px) {
-  .access { display: block; }
-  .sport-gallery { position: relative; height: clamp(210px, 33svh, 380px); padding: max(1rem,env(safe-area-inset-top)) 6vw 2rem; }
+  .access {
+    --photo-height: clamp(210px, 33svh, 380px);
+    display: block;
+    padding: 0;
+  }
+  .sport-gallery {
+    position: relative;
+    top: 0;
+    height: var(--photo-height);
+    padding: max(1rem,env(safe-area-inset-top)) 6vw 3.5rem;
+    border-radius: 0;
+    box-shadow: none;
+  }
   .sport-gallery img { object-position: center 30%; }
   .sport-gallery::after { background: linear-gradient(#020d1b99, transparent 40%, #020d1b66); }
   .sport-caption, .gallery-controls > button, .app-icon { display: none; }
   .gallery-pages { margin: auto; }
-  .gallery-pages button { min-width: 28px; }
+  .gallery-pages button { min-width: 28px; height: 34px; }
   .gallery-pages button::before { height: 6px; width: 6px; }
   .gallery-pages [aria-current=true]::before { width: 24px; }
   .access-panel {
-    border-radius: 26px 26px 0 0;
-    background: var(--surface);
-    margin-top: -1.6rem;
+    margin-top: -2.75rem;
     position: relative;
-    padding: 2rem 6vw max(1rem, env(safe-area-inset-bottom));
-    gap: 1rem;
-    min-height: calc(67svh + 1.6rem);
+    padding: 0 clamp(.625rem, 3.25vw, 1.625rem) max(1rem, env(safe-area-inset-bottom));
+    gap: .75rem;
+    min-height: calc(100svh - var(--photo-height) + 2.75rem);
   }
-  .help { position: absolute; top: calc(1.6rem - clamp(210px, 33svh, 380px) + max(1rem,env(safe-area-inset-top))); color: white; background: #08131d55; }
-  .help:hover { background: #08131dbb; }
+  .access .access-content {
+    margin-block: 0;
+    padding: clamp(1.25rem, 5vw, 2.125rem);
+    background: linear-gradient(155deg, var(--glass-highlight), transparent 40%), var(--glass-tint);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+  .access .help {
+    position: absolute;
+    top: calc(2.75rem - var(--photo-height) + max(1rem,env(safe-area-inset-top)));
+    right: 6vw;
+    color: white;
+    background: #08131d73;
+    border-color: #ffffff66;
+    box-shadow: inset 0 1px 1px #ffffff47;
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+  .access .help:hover { background: #08131dbb; }
   .access-form fieldset { margin-top: 1.5rem; }
 }
-
 .access-form fieldset { min-width: 0; }
 .access-theme { margin-top: 1.5rem; }
-.access dialog .theme-option { float: none; width: auto; margin: 0; border-radius: 12px; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .gallery-pages, .gallery-controls > button, .access .help { background: #102637; color: white; }
+}

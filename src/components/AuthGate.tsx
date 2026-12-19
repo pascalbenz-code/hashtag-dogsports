@@ -42,7 +42,7 @@ function SportGallery() {
 }
 
 const modes = {
-  login: ["Willkommen zurück", "Melde dich bei deinem #Dogsports Konto an.", "Anmelden"],
+  login: ["Willkommen zurück", "Melde dich bei #Dogsports an.", "Anmelden"],
   register: ["Konto erstellen", "Lege dein persönliches #Dogsports Konto an.", "Konto erstellen"],
   reset: ["Passwort vergessen?", "Wir senden dir einen Link zum Zurücksetzen deines Passworts.", "Link senden"],
 };

@@ -143,24 +143,30 @@ export function Community({
       </div>
       <InviteFriendsButton />
       <nav className="flex flex-wrap gap-2" aria-label="Community">
-        <Button
-          variant={tab === "feed" ? "default" : "secondary"}
-          onClick={() => {
-            setTab("feed");
-            setSelected(null);
-          }}
-        >
-          <Newspaper size={18} /> Vereinsfeed
-        </Button>
-        <Button
-          variant={tab === "clubs" ? "default" : "secondary"}
-          onClick={() => {
-            setTab("clubs");
-            setSelected(null);
-          }}
-        >
-          <Search size={18} /> Vereine entdecken
-        </Button>
+        <div className="community-tabs">
+          <button
+            type="button"
+            className={tab === "feed" ? "active" : ""}
+            aria-pressed={tab === "feed"}
+            onClick={() => {
+              setTab("feed");
+              setSelected(null);
+            }}
+          >
+            <Newspaper size={18} aria-hidden="true" /> Vereinsfeed
+          </button>
+          <button
+            type="button"
+            className={tab === "clubs" ? "active" : ""}
+            aria-pressed={tab === "clubs"}
+            onClick={() => {
+              setTab("clubs");
+              setSelected(null);
+            }}
+          >
+            <Search size={18} aria-hidden="true" /> Vereine entdecken
+          </button>
+        </div>
         <Button
           variant="ghost"
           disabled={busy}
@@ -470,7 +476,7 @@ export function Community({
                     </p>
                   ) : null}
                   {chosen ? (
-                    <p className="rounded-xl border p-3 break-words">
+                    <p className="glass-inset p-3 break-words">
                       {chosen.handler} mit {chosen.dog} · {chosen.event} ·{" "}
                       {date(chosen.date)} · {CLASS_LABELS[chosen.className]} ·{" "}
                       {calculateScore(chosen).total?.toLocaleString("de-DE")}{" "}
@@ -531,7 +537,7 @@ export function Community({
                     <p className="text-sm text-muted">
                       Geteilt am {date(p.created_at)} · Nur Vereinsmitglieder
                     </p>
-                    <div className="rounded-xl border p-4">
+                    <div className="glass-inset p-4">
                       <p>
                         {CLASS_LABELS[p.discipline]} · {p.event_name}
                       </p>

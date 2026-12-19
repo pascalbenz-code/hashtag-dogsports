@@ -5,12 +5,6 @@
 }
 
 .module-nav {
-  --glass-edge: rgb(255 255 255 / 90%);
-  --glass-shadow: rgb(16 47 64 / 16%);
-  --glass-tint: color-mix(in srgb, var(--surface-elevated) 78%, transparent);
-  --pill-ink: color-mix(in srgb, var(--primary) 75%, var(--text));
-  --pill-tint: color-mix(in srgb, var(--accent) 32%, var(--primary-soft));
-  --slide: 340ms cubic-bezier(.22, .82, .22, 1);
   position: fixed;
   z-index: 25;
   inset: auto max(.625rem, env(safe-area-inset-right)) var(--module-nav-bottom) max(.625rem, env(safe-area-inset-left));
@@ -20,28 +14,12 @@
   padding: 5px;
   border: 1px solid var(--glass-edge);
   border-radius: 999px;
-  background: var(--surface-elevated);
   box-shadow:
     inset 0 1px 2px var(--glass-edge), inset 0 -1px 3px var(--glass-shadow),
     0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent),
     0 10px 32px var(--glass-shadow), 0 2px 6px var(--glass-shadow);
   container-type: inline-size;
 }
-html[data-theme="dark"] .module-nav {
-  --glass-edge: rgb(255 255 255 / 20%);
-  --glass-shadow: rgb(0 0 0 / 35%);
-  --pill-tint: color-mix(in srgb, var(--accent) 15%, var(--primary-soft));
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .module-nav {
-    background:
-      linear-gradient(155deg, var(--glass-edge), transparent 25% 80%, var(--glass-edge)),
-      var(--glass-tint);
-    -webkit-backdrop-filter: saturate(180%) blur(22px);
-    backdrop-filter: saturate(180%) blur(22px);
-  }
-}
-
 /* The buttons and the moving lens share a track, including on resize and swipe. */
 .module-nav-track {
   --slot: max(44px, (100% - 10.75rem) / var(--inactive-count));
@@ -57,13 +35,8 @@ html[data-theme="dark"] .module-nav {
   width: var(--pill-width);
   border-radius: 999px;
   pointer-events: none;
-  background:
-    linear-gradient(165deg, var(--glass-edge), transparent 48%),
-    linear-gradient(0deg, color-mix(in srgb, var(--accent) 23%, transparent), transparent 70%),
-    var(--pill-tint);
-  box-shadow:
-    inset 0 1px 1px var(--glass-edge), inset 0 -1px 2px color-mix(in srgb, var(--primary) 28%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent), 0 2px 6px var(--glass-shadow);
+  background: var(--pill-fill);
+  box-shadow: var(--pill-shadow);
   transition: left var(--slide), transform var(--motion-fast) var(--ease-sport);
 }
 .module-nav button {
@@ -144,14 +117,6 @@ html[data-theme="dark"] .module-nav {
     height: 56px;
     box-shadow: inset 0 1px 2px var(--glass-edge), inset 0 -1px 3px var(--glass-shadow), 0 2px 10px var(--glass-shadow);
   }
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .module-nav {
-    background: var(--surface-elevated);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .module-nav-pill { background: var(--primary-soft); }
 }
 @media (forced-colors: active) {
   .module-nav-pill { border: 2px solid Highlight; }

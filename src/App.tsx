@@ -18,6 +18,7 @@ import {
   Medal,
   Plus,
   Save,
+  Search,
   Share2,
   Scale,
   Settings,
@@ -30,6 +31,7 @@ import {
   saveResult,
 } from "./data/db";
 import {
+  type Backup,
   readBackupFile,
   serializeBackup,
   toCsv,
@@ -58,6 +60,7 @@ import { dashboardPreferenceKey, readHiddenModules } from "./domain/dashboardPre
 import { CloudSyncPanel } from "./components/CloudSyncPanel";
 import { AuthGate } from "./components/AuthGate";
 import { DashboardMetric } from "./components/DashboardMetric";
+import { BackupImportDialog, type ImportState } from "./components/BackupImportDialog";
 import { ResultsTransferActions } from "./components/ResultsTransferActions";
 import { StatisticsForecastCard } from "./components/StatisticsForecastCard";
 import { ResultEntryProgress } from "./components/ResultEntryProgress";
@@ -427,7 +430,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
           onClick={goHome}
           aria-label="Zur Startseite"
         >
-          <span className="brand">{moduleTitle ?? "#Dogsports"}</span>
+          <span className="brand">{moduleTitle ?? <><b>#</b>Dogsports</>}</span>
           {!moduleTitle ? <span className="crumb">
             {showCommunity ? "Community · Vereine & Neuigkeiten" : showCloud
               ? "Cloud-Sicherung · alle Module"
@@ -787,45 +790,62 @@ function Results({
     }),
     shown = useMemo(() => filterAndSort([...results], f), [results, f]),
     bests = useMemo(() => bestIds(results), [results]);
+  const [importState, setImportState] = useState<ImportState | null>(null);
+  const importError = (error: unknown) =>
+    setImportState({
+      kind: "error",
+      message: error instanceof Error ? error.message : "Die Datei konnte nicht importiert werden.",
+    });
+  const finishImport = async (backup: Backup, replace: boolean) => {
+    setImportState({ kind: "busy" });
+    try {
+      const summary = await importBackup(backup, replace);
+      setImportState({
+        kind: "success",
+        message: `${summary.added} neu, ${summary.replaced} ersetzt, ${summary.skipped} übersprungen.`,
+      });
+    } catch (error) {
+      importError(error);
+    }
+  };
   const importFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target.files?.[0];
     if (!input) return;
+    e.target.value = "";
+    setImportState({ kind: "busy" });
     try {
       const incoming = await readBackupFile(input);
       const countConflicts = (existing: { id: string }[], imported: { id: string }[]) => {
         const ids = new Set(existing.map((item) => item.id));
         return imported.filter((item) => ids.has(item.id)).length;
       };
-      const dupes = countConflicts(results, incoming.results) +
-          countConflicts(handlers, incoming.handlers) + countConflicts(dogs, incoming.dogs),
-        replace = dupes
-          ? confirm(
-              `${dupes} ID-Konflikt(e) gefunden. Bestehende Datensätze ersetzen?\nAbbrechen = Konflikte überspringen.`,
-            )
-          : false;
-      const summary = await importBackup(incoming, replace);
-      alert(
-        `Import abgeschlossen: ${summary.added} neu, ${summary.replaced} ersetzt, ${summary.skipped} übersprungen.`,
-      );
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Import fehlgeschlagen.");
-    } finally {
-      e.target.value = "";
+      const count = countConflicts(results, incoming.results) +
+        countConflicts(handlers, incoming.handlers) + countConflicts(dogs, incoming.dogs);
+      if (count) setImportState({ kind: "conflict", count, backup: incoming });
+      else await finishImport(incoming, false);
+    } catch (error) {
+      importError(error);
     }
   };
   return (
     <>
       <Title text="Ergebnisse" />
       <Card className="space-y-3">
-        <input
-          className="control"
-          placeholder="Turnier, Hundeführer oder Hund suchen"
-          value={f.query}
-          onChange={(e) => setF({ ...f, query: e.target.value })}
-        />
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <label className="result-search">
+          <Search size={19} aria-hidden="true" />
+          <input
+            type="search"
+            className="control"
+            aria-label="Turnier, Hundeführer oder Hund suchen"
+            placeholder="Turnier, Hundeführer oder Hund suchen"
+            value={f.query}
+            onChange={(e) => setF({ ...f, query: e.target.value })}
+          />
+        </label>
+        <div className="result-filters grid grid-cols-2 gap-2 md:grid-cols-4">
           <select
             className="control"
+            aria-label="Disziplin"
             value={f.className}
             onChange={(e) =>
               setF({
@@ -841,6 +861,7 @@ function Results({
           </select>
           <select
             className="control"
+            aria-label="Qualifikation"
             value={f.qualification}
             onChange={(e) =>
               setF({
@@ -858,6 +879,7 @@ function Results({
           </select>
           <select
             className="control"
+            aria-label="Sortierung"
             value={f.sort}
             onChange={(e) =>
               setF({ ...f, sort: e.target.value as ResultFilters["sort"] })
@@ -868,7 +890,7 @@ function Results({
             <option value="score-desc">Bestes Ergebnis zuerst</option>
             <option value="score-asc">Schwächstes Ergebnis zuerst</option>
           </select>
-          <label className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm">
+          <label className="flex items-center gap-2 glass-inset px-3 text-sm">
             <input
               type="checkbox"
               checked={f.includeDrafts}
@@ -890,7 +912,7 @@ function Results({
           />
         ))}
       </div>
-      <div className="hidden overflow-x-auto rounded-2xl border bg-white md:block">
+      <div className="results-table hidden overflow-x-auto md:block">
         <table>
           <thead>
             <tr>
@@ -1009,6 +1031,13 @@ function Results({
         }
         onImport={importFile}
       />
+      {importState && (
+        <BackupImportDialog
+          state={importState}
+          onResolve={finishImport}
+          onClose={() => setImportState(null)}
+        />
+      )}
     </>
   );
 }
@@ -1486,7 +1515,7 @@ function PerformanceFields({
         </Field>
       ) : null}
       {form.className === "VDH-S-VK" ? (
-        <div className="mt-5 rounded-2xl border border-sky-200 bg-sky-50 p-4">
+        <div className="mt-5 glass-inset p-4">
           <h3>1000-m-Lauf</h3>
           <p className="mt-2 text-sm text-muted">
             Altersklasse: <strong>{formatAgeGroup(getAgeGroup(form.handlerBirthDate ?? "", form.date))}</strong>
@@ -1807,9 +1836,10 @@ function Statistics({ results }: { results: CompetitionResult[] }) {
   return (
     <>
       <Title text="Statistik THS" />
-      <Card className="grid grid-cols-2 gap-2 md:grid-cols-3">
+      <Card className="statistics-filters grid grid-cols-2 gap-2 md:grid-cols-3">
         <select
           className="control"
+          aria-label="Kennzahl"
           value={metric}
           onChange={(e) => setMetric(e.target.value as MetricKey)}
         >
@@ -1821,6 +1851,7 @@ function Statistics({ results }: { results: CompetitionResult[] }) {
         </select>
         <select
           className="control"
+          aria-label="Disziplin"
           value={stage}
           onChange={(e) => {
             setStage(e.target.value as typeof stage);
@@ -1833,6 +1864,7 @@ function Statistics({ results }: { results: CompetitionResult[] }) {
         </select>
         <select
           className="control col-span-2 md:col-span-1"
+          aria-label="Zeitraum"
           value={period}
           onChange={(e) => setPeriod(e.target.value)}
         >
@@ -1875,7 +1907,7 @@ function Chart({
   return (
     <Suspense
       fallback={
-        <div className="mt-4 h-60 animate-pulse rounded-xl bg-slate-100" />
+        <div className="mt-4 h-60 animate-pulse glass-inset" />
       }
     >
       <PerformanceChart data={data} mean={mean} />
@@ -1985,7 +2017,7 @@ function Mini({
   unit?: string;
 }) {
   return (
-    <Card className="p-4">
+    <Card className="mini-metric">
       <p className="label">{label}</p>
       <strong className="text-xl">
         {value}
@@ -1999,7 +2031,7 @@ function Title({ text }: { text: string }) {
 }
 function Hint({ text }: { text: string }) {
   return (
-    <div className="rounded-xl bg-slate-100 p-4 text-sm text-muted">{text}</div>
+    <div className="glass-inset p-4 text-sm text-muted">{text}</div>
   );
 }
 function Field({
