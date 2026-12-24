@@ -76,7 +76,7 @@ export function FeedbackCenter({
     >
       {feedback ? (
         <section
-          className={`feedback-card feedback-${feedback.kind} pointer-events-auto`}
+          className={`feedback-card pointer-events-auto feedback-${feedback.kind}${feedback.undo ? " with-undo" : ""}`}
           role="status"
         >
           {!feedback.undo && <FeedbackIcon kind={feedback.kind} />}

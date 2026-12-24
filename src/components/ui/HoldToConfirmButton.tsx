@@ -15,7 +15,7 @@ function consumeReleaseClick(pointerId: number) {
   const stop = () => controller.abort();
   window.addEventListener("pointerdown", stop, options);
   window.addEventListener("pointercancel", stop, options);
-  window.addEventListener("blur", stop, options);
+  window.addEventListener("blur", stop, { signal: controller.signal });
   window.addEventListener("pointerup", (event) => {
     if (event.pointerId === pointerId) window.setTimeout(stop, 600);
   }, options);

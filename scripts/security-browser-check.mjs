@@ -490,6 +490,10 @@ try{
  await resultCard.tap();
  const removeResult=action('Datensatz löschen');
  await removeResult.tap();
+ // On step two the delete button overlaps the next view's toast close button.
+ await action('Schritt 2 von 3: Prüfungsdaten').click();
+ await page.getByRole('heading',{name:/Schritt 2:/}).waitFor();
+ await page.waitForTimeout(300);
  const rect=await removeResult.boundingBox();
  const touchPoints=[{x:rect.x+rect.width/2,y:rect.y+rect.height/2}];
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});
@@ -500,6 +504,7 @@ try{
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});
  await page.getByText('0 Datensätze',{exact:true}).waitFor({timeout:4000});
  await action('Rückgängig').waitFor();
+ await page.waitForTimeout(500); // Lift after the toast has settled under the finger.
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await action('Rückgängig').tap();
  await resultCard.waitFor();
@@ -508,10 +513,14 @@ try{
  await page.getByText('0 Datensätze',{exact:true}).waitFor();
  await action('Meldung schließen').click();
  await action('Profil').click();
+ await page.setViewportSize({width:320,height:844});
  const removeHandler=action('Local Handler löschen');
  await removeHandler.tap();
  await removeHandler.press('Enter',{delay:1400});
  await page.getByRole('tab',{name:'Hundeführer (0)',exact:true}).waitFor();
+ const undoTarget=await action('Rückgängig').boundingBox();
+ assert(undoTarget.width>=200 && undoTarget.height>=44 && undoTarget.x>=0 && undoTarget.x+undoTarget.width<=320,
+   'Undo must have its own full row on narrow screens');
  await action('Rückgängig').click();
  await removeHandler.waitFor();
  await page.getByRole('tab',{name:'Hunde (1)',exact:true}).click();
