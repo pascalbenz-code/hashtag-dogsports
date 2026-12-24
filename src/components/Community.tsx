@@ -1,5 +1,6 @@
+import { useFeedback } from "./feedbackContext";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, LogOut, Newspaper, Search, UsersRound } from "lucide-react";
+import { ArrowLeft, ChevronRight, Building2, LogOut, Newspaper, Search, UsersRound } from "lucide-react";
 import { Button } from "./ui/button";
 import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 import { Card } from "./ui/card";
@@ -17,12 +18,16 @@ const date = (value: string) =>
 export function Community({
   userId,
   results,
+  refreshVersion,
   suggestedClubs,
 }: {
+  refreshVersion: number;
   userId: string;
   results: CompetitionResult[];
   suggestedClubs: string[];
 }) {
+  const { notify } = useFeedback();
+  const [pending, setPending] = useState<string | null>(null);
   const [tab, setTab] = useState<"feed" | "clubs">("feed");
   const [clubs, setClubs] = useState<Club[]>([]);
   const [found, setFound] = useState<Club[]>([]);
@@ -51,7 +56,7 @@ export function Community({
   const chosen = complete.find((r) => r.id === resultId);
   const member = selected ? clubs.some((c) => c.id === selected.id) : false;
   const ids = selected ? (member ? [selected.id] : []) : clubs.map((c) => c.id);
-  const visiblePosts = posts.filter((p) => ids.includes(p.club_id));
+  const visiblePosts = posts.filter((p) => ids.includes(p.club_id) && pending !== p.id);
   const refresh = useCallback(async () => {
     const memberships = await api.myMemberships(userId);
     const own = await api.myClubs(memberships.map((m) => m.club_id));
@@ -75,7 +80,7 @@ export function Community({
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, refreshVersion]);
   const feedKey = ids.join(",");
   useEffect(() => {
     let active = true;
@@ -94,7 +99,7 @@ export function Community({
     return () => {
       active = false;
     };
-  }, [feedKey]);
+  }, [feedKey, refreshVersion]);
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(() => {
@@ -111,7 +116,7 @@ export function Community({
       window.clearTimeout(timer);
       active = false;
     };
-  }, [search]);
+  }, [search, refreshVersion]);
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -128,6 +133,28 @@ export function Community({
     } finally {
       setBusy(false);
     }
+  }
+  // Server deletion also removes linked posts. Keep it cancellable without
+  // re-publishing anyone's content or changing the original membership.
+  function deferRemoval(id: string, title: string, remove: () => Promise<void>) {
+    setPending(id);
+    setMessage("");
+    setError("");
+    notify({
+      kind: "cleared", title,
+      message: "Wird in 8 Sekunden ausgeführt.",
+      undo: () => setPending(null),
+      onExpire: async () => {
+        setBusy(true);
+        try {
+          await remove();
+          window.dispatchEvent(new Event("dogsports-feed-refresh"));
+        } finally {
+          setPending(null);
+          setBusy(false);
+        }
+      },
+    });
   }
   async function reloadFeed() {
     const data = await api.loadFeed(ids);
@@ -169,7 +196,7 @@ export function Community({
         </div>
         <Button
           variant="ghost"
-          disabled={busy}
+          disabled={busy || pending !== null}
           onClick={() =>
             void run(async () => {
               await refresh();
@@ -179,7 +206,7 @@ export function Community({
             })
           }
         >
-          Aktualisieren
+          {busy ? "Wird bearbeitet …" : "Aktualisieren"}
         </Button>
       </nav>
       {error ? (
@@ -195,8 +222,8 @@ export function Community({
       {loading ? <p role="status">Vereine werden geladen …</p> : null}
       {selected ? (
         <Card className="space-y-3">
-          <Button variant="ghost" onClick={() => setSelected(null)}>
-            ← Zurück zur Übersicht
+          <Button variant="ghost" data-screen-back onClick={() => setSelected(null)}>
+            <ArrowLeft aria-hidden="true" size={18} /> Zurück zur Übersicht
           </Button>
           <p className="eyebrow text-teal">
             VEREINSSEITE · OFFENE COMMUNITY-GRUPPE
@@ -225,19 +252,17 @@ export function Community({
                 key={selected.id}
                 label="Verein verlassen"
                 icon={LogOut}
-                disabled={busy}
-                onConfirm={() =>
-                  run(async () => {
-                    await api.leaveClub(selected.id, userId);
-                    await refresh();
-                    setMessage("Verein verlassen.");
-                  })
-                }
+                disabled={busy || pending !== null}
+                onConfirm={() => deferRemoval(selected.id, "Vereinsaustritt vorgemerkt", async () => {
+                  await api.leaveClub(selected.id, userId);
+                  setClubs(current => current.filter(c => c.id !== selected.id));
+                  setMessage("Verein verlassen.");
+                })}
               />
             </>
           ) : (
             <Button
-              disabled={busy}
+              disabled={busy || pending !== null}
               onClick={() =>
                 void run(async () => {
                   await api.joinClub(selected.id, userId);
@@ -255,8 +280,8 @@ export function Community({
         <>
           <Card className="space-y-3">
             <h2>Vereine suchen</h2>
-            <label className="field">
-              Vereinsname oder Vereins-ID
+            <label className="field club-search">
+              <Search size={18} aria-hidden="true" /> Vereinsname oder Vereins-ID
               <input
                 type="search"
                 maxLength={100}
@@ -302,7 +327,7 @@ export function Community({
                       {clubs.some((m) => m.id === c.id) ? " · Beigetreten" : ""}
                     </small>
                   </span>
-                  <span aria-hidden="true">→</span>
+                  <ChevronRight aria-hidden="true" />
                 </button>
               ))
             ) : (
@@ -389,7 +414,7 @@ export function Community({
                       <small>{c.public_id}</small>
                       <small>{c.city}</small>
                     </span>
-                    <span aria-hidden="true">→</span>
+                    <ChevronRight aria-hidden="true" />
                   </button>
                 ))
               ) : (
@@ -522,8 +547,9 @@ export function Community({
               </h2>
               {!visiblePosts.length ? (
                 <Card>
-                  Noch keine geteilten Ergebnisse. Mitglieder entscheiden
-                  selbst, welche Erfolge sie teilen.
+                  {clubs.length
+                    ? "Noch keine Beiträge. Teile ein vollständiges Ergebnis über „Ergebnis im Verein teilen“."
+                    : "Tritt einem Verein bei, um hier Beiträge von Mitgliedern zu sehen."}
                 </Card>
               ) : (
                 visiblePosts.map((p) => (
@@ -560,14 +586,12 @@ export function Community({
                     {p.user_id === userId ? (
                       <HoldToConfirmButton
                         label="Beitrag zurückziehen"
-                        disabled={busy}
-                        onConfirm={() =>
-                          run(async () => {
-                            await api.withdrawPost(p.id, userId);
-                            await reloadFeed();
-                            setMessage("Beitrag zurückgezogen.");
-                          })
-                        }
+                        disabled={busy || pending !== null}
+                        onConfirm={() => deferRemoval(p.id, "Beitrag ausgeblendet", async () => {
+                          await api.withdrawPost(p.id, userId);
+                          setPosts(current => current.filter(post => post.id !== p.id));
+                          setMessage("Beitrag zurückgezogen.");
+                        })}
                       />
                     ) : null}
                   </Card>
@@ -575,7 +599,7 @@ export function Community({
               )}
               {more && visiblePosts.length ? (
                 <Button
-                  disabled={busy}
+                  disabled={busy || pending !== null}
                   variant="secondary"
                   onClick={() =>
                     void run(async () => {

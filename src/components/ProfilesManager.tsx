@@ -1,5 +1,5 @@
 import { Children, useState } from "react";
-import { Pencil, Plus, UserRound, Dog } from "lucide-react";
+import { X, Pencil, Plus, UserRound, Dog } from "lucide-react";
 import {
   deleteDogProfile,
   deleteHandlerProfile,
@@ -64,16 +64,18 @@ export function ProfilesManager({
 
   const removeHandler = async (profile: HandlerProfile) => {
     try {
-      await deleteHandlerProfile(profile.id);
-      setMessage("Hundeführer wurde gelöscht.");
+      const undo = await deleteHandlerProfile(profile.id);
+      setMessage("");
+      notify({ kind: "cleared", title: "Hundeführer gelöscht", undo });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Löschen fehlgeschlagen.");
     }
   };
   const removeDog = async (profile: DogProfile) => {
     try {
-      await deleteDogProfile(profile.id);
-      setMessage("Hund wurde gelöscht.");
+      const undo = await deleteDogProfile(profile.id);
+      setMessage("");
+      notify({ kind: "cleared", title: "Hund gelöscht", undo });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Löschen fehlgeschlagen.");
     }
@@ -124,8 +126,7 @@ export function ProfilesManager({
           />
         ) : (
           <>
-            <Button onClick={() => setHandler(emptyHandler())}><Plus /> Hundeführer anlegen</Button>
-            <ProfileList empty="Noch kein Hundeführer angelegt.">
+            <ProfileList empty="Lege mit „Hundeführer anlegen“ dein erstes Profil für die Zuordnung von Ergebnissen an.">
               {handlers.map((item) => (
                 <ProfileRow
                   key={item.id}
@@ -137,6 +138,7 @@ export function ProfilesManager({
                 />
               ))}
             </ProfileList>
+            <Button className="profile-create" onClick={() => setHandler(emptyHandler())}><Plus /> Hundeführer anlegen</Button>
           </>
         )
       ) : dog ? (
@@ -162,8 +164,7 @@ export function ProfilesManager({
         /></>
       ) : (
         <>
-          <Button onClick={() => setDog(emptyDog())}><Plus /> Hund anlegen</Button>
-          <ProfileList empty="Noch kein Hund angelegt.">
+          <ProfileList empty="Lege mit „Hund anlegen“ das erste Hundeprofil für deine Ergebnisse an.">
             {dogs.map((item) => (
               <ProfileRow
                 key={item.id}
@@ -175,6 +176,7 @@ export function ProfilesManager({
               />
             ))}
           </ProfileList>
+          <Button className="profile-create" onClick={() => setDog(emptyDog())}><Plus /> Hund anlegen</Button>
         </>
       )}
     </section>
@@ -229,7 +231,7 @@ function DogForm({ value, onSave, onCancel }: { value: DogProfile; onSave: (valu
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="field"><span>{label}</span>{children}</label>; }
 function Age({ value }: { value: string }) { const age = calculateAge(value); return <p className="age-display">Alter: <strong>{age === null ? "–" : `${age} Jahre`}</strong> · automatisch zum heutigen Datum</p>; }
-function FormActions({ onCancel }: { onCancel: () => void }) { return <div className="flex gap-2"><Button className="flex-1">Speichern</Button><Button type="button" variant="ghost" onClick={onCancel}>Abbrechen</Button></div>; }
+function FormActions({ onCancel }: { onCancel: () => void }) { return <div className="form-actions"><Button className="flex-1">Speichern</Button><Button type="button" variant="ghost" data-screen-back onClick={onCancel}><X aria-hidden="true" size={18} /> Abbrechen</Button></div>; }
 function ProfileList({ children, empty }: { children: React.ReactNode; empty: string }) { return <div className="space-y-2">{Children.count(children) ? children : <Card><p className="text-sm text-muted">{empty}</p></Card>}</div>; }
 function ProfileRow({ title, subtitle, incomplete, onEdit, onDelete }: { title: string; subtitle: string; incomplete: boolean; onEdit: () => void; onDelete: () => Promise<void> }) {
   return (

@@ -222,6 +222,44 @@ describe("Dexie persistence", () => {
     database.close();
   });
 
+  it("restores a deletion as a later user-bound upsert even after a sync", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    names.push(name);
+    const database = new THSDatabase(name);
+    await bindDatabaseToUser("owner", database);
+    const result = makeResult({ obedience: null, notes: "Entwurf" });
+    await saveResult(result, database);
+    const undo = await deleteResult(result.id, database);
+    const key = `results:${result.id}`;
+    const deleted = await database.syncQueue.get(key);
+    await database.syncQueue.delete(key);
+    await undo();
+    const restored = await database.results.get(result.id);
+    expect(restored).toEqual({ ...result, updatedAt: expect.any(String) });
+    expect(Date.parse(restored!.updatedAt)).toBeGreaterThan(Date.parse(deleted!.updatedAt));
+    expect(await database.syncQueue.get(key)).toMatchObject({
+      userId: "owner", operation: "upsert", payload: restored,
+    });
+    database.close();
+  });
+
+  it("refuses to overwrite a replacement or restore across a change of account", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    names.push(name);
+    const database = new THSDatabase(name);
+    const result = makeResult();
+    await saveResult(result, database);
+    const undo = await deleteResult(result.id, database);
+    await saveResult({ ...result, notes: "Neu" }, database);
+    await expect(undo()).rejects.toThrow("nichts überschrieben");
+    expect((await database.results.get(result.id))?.notes).toBe("Neu");
+    const undoAgain = await deleteResult(result.id, database);
+    await bindDatabaseToUser("other", database);
+    await expect(undoAgain()).rejects.toThrow("Konto");
+    expect(await database.results.get(result.id)).toBeUndefined();
+    database.close();
+  });
+
   it("does not overwrite a newer queued edit during a cloud download", async () => {
     const name = `test-${crypto.randomUUID()}`;
     names.push(name);

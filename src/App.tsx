@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
+  X,
   ArrowLeft,
   ArrowRight,
   ClipboardList,
@@ -65,12 +66,14 @@ import { ResultsTransferActions } from "./components/ResultsTransferActions";
 import { StatisticsForecastCard } from "./components/StatisticsForecastCard";
 import { ResultEntryProgress } from "./components/ResultEntryProgress";
 import { ThemeSettings } from "./components/ThemeSettings";
-import { useFeedback } from "./components/feedbackContext";
+import { useFeedback, useFormUndo } from "./components/feedbackContext";
 import {
   useCloudSync,
   type CloudSyncController,
 } from "./hooks/useCloudSync";
 import { useStepSwipe } from "./hooks/useStepSwipe";
+import { ScreenGestures } from "./components/ScreenGestures";
+import { FeedbackProvider } from "./components/FeedbackCenter";
 import { useSwipeNavigation } from "./hooks/useSwipeNavigation";
 import type { DogProfile, HandlerProfile } from "./domain/profiles";
 import {
@@ -95,7 +98,8 @@ import {
   normalizedCrossCountryTime,
 } from "./domain/disciplines";
 import {
-  getBackNavigation,
+  primaryTab,
+  type PrimaryTab,
   getNextSwipeTab,
   getTabTransitionDirection,
   type SportModule,
@@ -172,7 +176,7 @@ export default function App() {
 
   if (!accessGranted) return <AuthGate cloud={cloud} />;
 
-  return <AuthenticatedApp cloud={cloud} />;
+  return <FeedbackProvider key={cloud.user!.id}><AuthenticatedApp cloud={cloud} /></FeedbackProvider>;
 }
 
 function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
@@ -198,6 +202,14 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
     EMPTY_HANDLERS;
   const dogs =
     useLiveQuery(() => db.dogs.orderBy("callName").toArray(), []) ?? EMPTY_DOGS;
+  const { notify } = useFeedback();
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  useEffect(() => {
+    const refreshFeed = () => setRefreshVersion(n => n + 1);
+    window.addEventListener("dogsports-feed-refresh", refreshFeed);
+    return () => window.removeEventListener("dogsports-feed-refresh", refreshFeed);
+  }, []);
+  const [chooseModule, setChooseModule] = useState<Tab | null>(null);
   const [sportModule, setSportModule] = useState<SportModule | null>(null);
   const [showProfiles, setShowProfiles] = useState(false);
   const [showCloud, setShowCloud] = useState(false);
@@ -301,13 +313,13 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
       "forward",
     );
   };
-  const openModule = (nextModule: SportModule) => {
+  const openModule = (nextModule: SportModule, target: Tab = "dashboard") => {
     changeView(
       {
         sportModule: nextModule,
-        tab: "dashboard",
+        tab: target,
         panel: null,
-        editingId: null,
+        editingId: target === "new" && nextModule === "ths" ? loadNewResultForm().id : null,
       },
       "forward",
     );
@@ -365,41 +377,43 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
       "forward",
     );
   };
-  const backNavigation = showCommunity
-    ? { target: "close-community" as const, label: "Community schließen" }
-    : showSettings
-    ? { target: "close-settings" as const, label: "Einstellungen schließen" }
-    : showCloud
-    ? { target: "close-cloud" as const, label: "Cloud-Sicherung schließen" }
-    : getBackNavigation({ sportModule, tab, showProfiles });
+  const isFlow = panel !== null || tab === "new";
+  const backLabel = panel === "community" ? "Community schließen"
+    : panel === "profiles" ? "Profil schließen"
+    : panel === "settings" ? "Einstellungen schließen"
+    : panel === "cloud" ? "Cloud-Sicherung schließen"
+    : tab === "new" ? "Erfassung schließen"
+    : sportModule ? "Eine Ansicht zurück" : null;
   const goBack = () => {
-    if (!backNavigation) return;
-    if (backNavigation.target === "close-community") {
-      togglePanel("community");
-      return;
-    }
-    if (backNavigation.target === "close-settings") {
-      togglePanel("settings");
-      return;
-    }
-    if (backNavigation.target === "close-cloud") {
-      togglePanel("cloud");
-      return;
-    }
-    if (backNavigation.target === "close-profiles") {
-      togglePanel("profiles");
-      return;
-    }
-    if (backNavigation.target === "home") {
-      goHome();
-      return;
-    }
-    navigate("dashboard");
+    if (historyIndex.current > 0) window.history.back();
+    else if (sportModule || panel) goHome();
+  };
+  const selectTab = (next: PrimaryTab) => {
+    if (next === "profiles") {
+      if (!showProfiles) togglePanel("profiles");
+      else window.scrollTo({ top: 0 });
+    } else if (next === tab && !panel) {
+      window.scrollTo({ top: 0 });
+    } else if (!sportModule && next !== "dashboard") {
+      const available = (["ths", "ibgh"] as const).filter(m => !hiddenModules.includes(m));
+      if (available.length === 1) openModule(available[0], next);
+      else if (available.length === 2) setChooseModule(next);
+      else togglePanel("settings");
+    } else if (next === "new" && sportModule === "ths") open();
+    else navigate(next);
+  };
+  const refresh = async () => {
+    setRefreshVersion(n => n + 1);
+    window.dispatchEvent(new Event("dogsports-community-changed"));
+    const updated = await cloud.syncNow();
+    notify(updated ? { kind: "saved", title: "Daten aktualisiert" }
+      : { kind: "error", title: navigator.onLine ? "Aktualisierung fehlgeschlagen" : "Offline",
+          message: "Die lokalen Daten bleiben verfügbar. Prüfe deine Cloud-Verbindung." });
   };
   const contentVisible = !showProfiles && !showCloud && !showSettings && !showCommunity;
   const moduleTitle = contentVisible && sportModule ? `MODUL ${sportModule.toUpperCase()}` : null;
   const nextSwipeTab = sportModule ? getNextSwipeTab(tab) : null;
-  const viewKey = `${panel ?? sportModule ?? "home"}-${tab}-${editing?.id ?? "none"}`;
+  const viewKey = `${panel ?? sportModule ?? "home"}-${tab}`;
   const swipeHandlers = useSwipeNavigation({
     disabled: !contentVisible || !sportModule,
     viewKey,
@@ -411,17 +425,22 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
     },
   });
   return (
-    <div className={`min-h-dvh ${sportModule ? "pb-28" : "pb-8"}`}>
+    <div className="app-shell min-h-dvh">
+      <ScreenGestures onRefresh={refresh} onBack={backLabel ? goBack : undefined} viewKey={viewKey} />
+      {chooseModule && <ModulePicker onPick={(next) => {
+        setChooseModule(null);
+        openModule(next, chooseModule);
+      }} onClose={() => setChooseModule(null)} />}
       <header className="app-header">
-        {backNavigation ? (
+        {backLabel ? (
           <button
             type="button"
             className="header-back-button"
-            aria-label={backNavigation.label}
-            title={backNavigation.label}
+            aria-label={backLabel}
+            title={backLabel}
             onClick={goBack}
           >
-            <ArrowLeft aria-hidden="true" />
+            {isFlow ? <X aria-hidden="true" /> : <ArrowLeft aria-hidden="true" />}
           </button>
         ) : null}
         <button
@@ -441,15 +460,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
               : "Startseite · Modulauswahl"}
           </span> : null}
         </button>
-        {sportModule && contentVisible ? (
-          <ModuleNavigation
-            sportModule={sportModule}
-            tab={tab}
-            onNavigate={(next) =>
-              next === "new" && sportModule === "ths" ? open() : navigate(next)
-            }
-          />
-        ) : null}
+        <ModuleNavigation sportModule={sportModule} active={primaryTab(tab, showProfiles)} onNavigate={selectTab} />
         <div className="header-actions">
           {cloud.user ? <NotificationBell userId={cloud.user.id} openCommunity={() => togglePanel("community")} /> : null}
           <button
@@ -468,18 +479,9 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
           </button>
           <button
             type="button"
-            className={`header-profile-button ${showProfiles ? "active" : ""}`}
-            onClick={() => togglePanel("profiles")}
-            aria-label="Hundeführer und Hunde verwalten"
-          >
-            <UsersRound aria-hidden="true" />
-            <span>Profile</span>
-          </button>
-          <button
-            type="button"
             className={`header-settings-button ${showSettings ? "active" : ""}`}
             onClick={() => togglePanel("settings")}
-            aria-label="Darstellung einstellen"
+            aria-label="Einstellungen"
             title="Einstellungen"
           >
             <Settings aria-hidden="true" />
@@ -497,18 +499,23 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
         {showCloud ? <CloudSyncPanel cloud={cloud} /> : null}
         {showProfiles ? <><Button variant="secondary" onClick={() => togglePanel("community")}>Verein suchen oder beitreten</Button><ProfilesManager handlers={handlers} dogs={dogs} userCode={identifiers.userId} dogCodes={identifiers.dogs} identifierError={identifierError} /></> : null}
         {showSettings ? <ThemeSettings hiddenModules={hiddenModules} configureModules={configureModules} preferenceError={preferenceError} userCode={identifiers.userId} identifierError={identifierError} /> : null}
-        {showCommunity && cloud.user ? <Suspense fallback={<Card>Community wird geladen …</Card>}><Community userId={cloud.user.id} results={results} suggestedClubs={[...new Set(handlers.map(h => h.club.trim()).filter(Boolean))]} /></Suspense> : null}
-        {contentVisible ? <Button variant="secondary" onClick={() => togglePanel("community")}><UsersRound size={18} /> Community · Meine Vereine</Button> : null}
+        {showCommunity && cloud.user ? <Suspense fallback={<Card>Community wird geladen …</Card>}><Community refreshVersion={refreshVersion} userId={cloud.user.id} results={results} suggestedClubs={[...new Set(handlers.map(h => h.club.trim()).filter(Boolean))]} /></Suspense> : null}
+        {contentVisible && tab === "dashboard" ? <Button variant="secondary" onClick={() => togglePanel("community")}><UsersRound size={18} /> Community · Meine Vereine</Button> : null}
         {contentVisible && !sportModule ? <StartPage openModule={openModule} hiddenModules={hiddenModules} openSettings={() => togglePanel("settings")} /> : null}
+        {contentVisible && sportModule && (tab === "results" || tab === "stats") && (
+          <div className="community-tabs" role="group" aria-label="Ergebnisauswertung">
+            <button type="button" className={tab === "results" ? "active" : ""} aria-pressed={tab === "results"} onClick={() => navigate("results")}>Liste</button>
+            <button type="button" className={tab === "stats" ? "active" : ""} aria-pressed={tab === "stats"} onClick={() => navigate("stats")}>Statistik</button>
+          </div>
+        )}
         {contentVisible && sportModule === "ths" && tab === "dashboard" ? (
           <Dashboard results={results} open={open} share={setShareResult} />
         ) : null}
         {contentVisible && sportModule === "ths" && tab === "results" ? (
-          <Results results={results} handlers={handlers} dogs={dogs} open={open} share={setShareResult} />
+          <Results create={() => open()} results={results} handlers={handlers} dogs={dogs} open={open} share={setShareResult} />
         ) : null}
         {contentVisible && sportModule === "ths" && tab === "new" ? (
           <Editor
-            key={editing?.id ?? "new"}
             initial={editing ?? loadNewResultForm()}
             close={() => navigate("results", "backward", "replace")}
             onChange={setEditing}
@@ -516,8 +523,8 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
             dogs={dogs}
             results={results}
             manageProfiles={() => togglePanel("profiles")}
-            previousPage={() => navigate("results", "backward")}
-            nextPage={() => navigate("stats", "forward")}
+            previousPage={() => navigate("judge", "backward")}
+            nextPage={() => navigate("results", "forward")}
             share={setShareResult}
           />
         ) : null}
@@ -538,18 +545,33 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
           </Suspense>
         ) : null}
         {contentVisible && sportModule === "ibgh" && tab === "results" ? (
-          <ModulePlaceholder module="IBGH" title="Ergebnisse" />
+          <ModulePlaceholder start={() => navigate("judge")} module="IBGH" title="Ergebnisse" />
         ) : null}
         {contentVisible && sportModule === "ibgh" && tab === "new" ? (
-          <ModulePlaceholder module="IBGH" title="Neuer Eintrag" />
+          <ModulePlaceholder start={() => navigate("judge")} module="IBGH" title="Neuer Eintrag" />
         ) : null}
         {contentVisible && sportModule === "ibgh" && tab === "stats" ? (
-          <ModulePlaceholder module="IBGH" title="Statistik" />
+          <ModulePlaceholder start={() => navigate("judge")} module="IBGH" title="Statistik" />
         ) : null}
           </div>
         </div>
       </main>
     </div>
+  );
+}
+
+function ModulePicker({ onPick, onClose }: { onPick: (sport: SportModule) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog className="app-dialog" ref={ref} aria-labelledby="pick-title" onClose={onClose}>
+      <button className="dialog-close" aria-label="Schließen" onClick={() => ref.current?.close()}><X /></button>
+      <h2 id="pick-title">Sportbereich wählen</h2>
+      <div className="grid gap-3">
+        <Button onClick={() => onPick("ths")}>THS · Turnierhundsport</Button>
+        <Button variant="secondary" onClick={() => onPick("ibgh")}>IBGH · Begleithundesport</Button>
+      </div>
+    </dialog>
   );
 }
 
@@ -632,16 +654,18 @@ function PreparedArea({ title }: { title: string }) {
       <span className="badge draft">In Vorbereitung</span>
       <h3 className="mt-3">{title}</h3>
       <p className="mt-2 text-sm text-muted">
-        Die Navigation ist vorbereitet; fachliche Funktionen folgen später.
+        Nutze bis dahin den Leistungsrichter für eine Übungsbewertung.
       </p>
     </Card>
   );
 }
 
 function ModulePlaceholder({
+  start,
   module,
   title,
 }: {
+  start: () => void;
   module: "IBGH";
   title: string;
 }) {
@@ -654,9 +678,9 @@ function ModulePlaceholder({
       <h2>{title}</h2>
       <span className="badge draft">In Vorbereitung</span>
       <p className="text-sm text-muted">
-        Dieser Bereich ist strukturell angelegt, enthält aber noch keine
-        fachlichen Funktionen oder Datenspeicherung.
+        Für IBGH kannst du bereits eine Übung bewerten. Ergebnisse werden in diesem Modul noch nicht gespeichert.
       </p>
+      <Button onClick={start}><Scale /> Leistungsrichter öffnen</Button>
     </Card>
   );
 }
@@ -751,7 +775,7 @@ function Dashboard({
             }
           />
         ) : (
-          <Hint text="Nach dem ersten vollständigen Ergebnis erscheint hier dein Verlauf." />
+          <Hint text="Tippe auf „Erstellen“ und speichere dein erstes vollständiges Ergebnis. Hier siehst du dann deinen Verlauf." />
         )}
       </Card>
       {latest && (
@@ -769,12 +793,14 @@ function Dashboard({
   );
 }
 function Results({
+  create,
   results,
   handlers,
   dogs,
   open,
   share,
 }: {
+  create: () => void;
   results: CompetitionResult[];
   handlers: HandlerProfile[];
   dogs: DogProfile[];
@@ -1013,7 +1039,15 @@ function Results({
           </tbody>
         </table>
       </div>
-      {!shown.length && <Hint text="Keine passenden Ergebnisse gefunden." />}
+      {!shown.length && (
+        <Card className="empty-actions">
+          <h3>{results.length ? "Keine Treffer" : "Dein erstes Ergebnis"}</h3>
+          <p>{results.length ? "Setze Suche und Filter zurück, um alle Einträge zu sehen." : "Erfasse dein erstes Turnier oder importiere unten ein Backup."}</p>
+          {results.length
+            ? <Button onClick={() => setF({query:"", className:"all", qualification:"all", includeDrafts:true, sort:"date-desc"})}>Filter zurücksetzen</Button>
+            : <Button onClick={create}><Plus /> Ergebnis erfassen</Button>}
+        </Card>
+      )}
       <ResultsTransferActions
         onJsonExport={() =>
           download(
@@ -1099,7 +1133,18 @@ function Editor({
   const formRef = useRef(form);
   const stepRef = useRef(step);
   const stepHeading = useRef<HTMLHeadingElement>(null);
-  const setForm: ResultSetter = setFormState;
+  const formUndo = useFormUndo();
+  const setForm: ResultSetter = (change) => {
+    const next = typeof change === "function" ? change(form) : change;
+    formUndo.invalidate();
+    const runs = ["hurdles", "slalom", "obstacle", "obstacle2"] as const;
+    if (form.className === next.className && runs.some(key =>
+      (next[key]?.faultDetails?.length ?? 0) < (form[key]?.faultDetails?.length ?? 0)
+    )) {
+      formUndo.offer("Detailfehler entfernt", () => setFormState(form));
+    }
+    setFormState(next);
+  };
   const persistLocalDraft = (value: CompetitionResult) => {
     try {
       localStorage.setItem(RESULT_FORM_DRAFT_KEY, JSON.stringify(value));
@@ -1147,6 +1192,7 @@ function Editor({
   );
 
   const startWithEmptyForm = () => {
+    formUndo.invalidate();
     clearResultFormStep(formRef.current.id);
     const next = resetResultForm();
     formRef.current = next;
@@ -1158,11 +1204,15 @@ function Editor({
     saveResultFormStep(next.id, 1);
   };
   const clearCurrentInputs = () => {
+    const previous = formRef.current;
+    const previousStep = stepRef.current;
     startWithEmptyForm();
-    notify({
-      kind: "cleared",
-      title: "Eingaben gelöscht",
-      message: "Gespeicherte Ergebnisse wurden nicht verändert.",
+    formUndo.offer("Eingaben gelöscht", () => {
+      clearResultFormStep(formRef.current.id);
+      formRef.current = previous;
+      persistLocalDraft(previous);
+      setFormState(previous);
+      changeStep(previousStep);
     });
   };
   const saveDraft = async () => {
@@ -1170,6 +1220,7 @@ function Editor({
     setIsSaving(true);
     try {
       await saveResult(formRef.current);
+      formUndo.invalidate();
       persistLocalDraft(formRef.current);
       saveResultFormStep(formRef.current.id, stepRef.current);
       notify({
@@ -1246,6 +1297,7 @@ function Editor({
         <div>
           <p className="eyebrow text-teal">THS · PERFORMANCE TRACKER</p>
           <h2>Ergebnis erfassen</h2>
+          {persisted && <p className="text-sm text-muted">Du bearbeitest einen gespeicherten Eintrag. Für ein neues Ergebnis wähle „Eingaben löschen“. Der gespeicherte Eintrag bleibt erhalten.</p>}
         </div>
         <div className="result-entry-header-actions">
           <HoldToConfirmButton
@@ -1423,7 +1475,7 @@ function Editor({
       </section>
       <div className="result-entry-navigation">
         {step > 1 ? (
-          <Button type="button" variant="ghost" onClick={() => changeStep((step - 1) as ResultFormStep)} disabled={isSaving}>
+          <Button type="button" variant="ghost" data-screen-back onClick={() => changeStep((step - 1) as ResultFormStep)} disabled={isSaving}>
             <ArrowLeft aria-hidden="true" /> Zurück
           </Button>
         ) : <span />}
@@ -1451,7 +1503,9 @@ function Editor({
             onConfirm={async () => {
               setIsSaving(true);
               try {
-                await deleteResult(form.id);
+                const undo = await deleteResult(form.id);
+                startWithEmptyForm();
+                notify({ kind: "cleared", title: "Datensatz gelöscht", undo });
                 close();
               } catch (error) {
                 notify({
@@ -1880,7 +1934,7 @@ function Statistics({ results }: { results: CompetitionResult[] }) {
         {data.length ? (
           <Chart data={data} mean={stats.mean} />
         ) : (
-          <Hint text="Für diese Auswahl liegen keine vollständigen Ergebnisse vor." />
+          <Hint text="Für diese Auswahl liegen keine vollständigen Ergebnisse vor. Ändere den Zeitraum oder erfasse unter „Erstellen“ ein vollständiges Ergebnis." />
         )}
       </Card>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

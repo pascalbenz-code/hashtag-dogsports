@@ -168,18 +168,48 @@ export async function saveResult(
   return next.id;
 }
 
-export async function deleteResult(id: string, database: THSDatabase = db) {
-  const now = new Date().toISOString();
-  await database.transaction(
-    "rw",
-    database.results,
-    database.syncQueue,
-    database.syncMeta,
-    async () => {
-      await database.results.delete(id);
-      await queueSyncChange(database, "results", id, "delete", now);
-    },
-  );
+// Keep an undo snapshot only in the signed-in UI. A restore is a new write
+// with the same ID, never a rollback of the user's other queued changes.
+async function removeRecord(entity: SyncEntity, id: string, database: THSDatabase) {
+  const table = database.table<CompetitionResult | DogProfile | HandlerProfile, string>(entity);
+  const stores = [database.results, database.handlers, database.dogs, database.syncQueue, database.syncMeta];
+  const { record, owner, deletedAt, handlerId, dogId } = await database.transaction("rw", stores, async () => {
+    const record = await table.get(id);
+    if (!record) throw new Error("Der Eintrag ist nicht mehr vorhanden.");
+    if (entity === "handlers" && await database.results.where("handlerId").equals(id).count())
+      throw new Error("Der Hundeführer wird bereits in Ergebnissen verwendet und kann nicht gelöscht werden.");
+    if (entity === "dogs" && await database.results.where("dogId").equals(id).count())
+      throw new Error("Der Hund wird bereits in Ergebnissen verwendet und kann nicht gelöscht werden.");
+    const owner = (await database.syncMeta.get(SYNC_META_KEYS.boundUserId))?.value;
+    // A legacy draft may never have had a matching profile.
+    const handlerId = "handlerId" in record && record.handlerId && await database.handlers.get(record.handlerId)
+      ? record.handlerId : null;
+    const dogId = "dogId" in record && record.dogId && await database.dogs.get(record.dogId)
+      ? record.dogId : null;
+    const deletedAt = new Date(Math.max(Date.now(), (Date.parse(record.updatedAt) || 0) + 1)).toISOString();
+    await table.delete(id);
+    await queueSyncChange(database, entity, id, "delete", deletedAt);
+    return { record, owner, deletedAt, handlerId, dogId };
+  });
+
+  return async () => {
+    await database.transaction("rw", stores, async () => {
+      const currentOwner = (await database.syncMeta.get(SYNC_META_KEYS.boundUserId))?.value;
+      const change = await database.syncQueue.get(syncRecordKey(entity, id));
+      if (currentOwner !== owner || (change && change.updatedAt !== deletedAt) || await table.get(id))
+        throw new Error("Konto oder Eintrag hat sich geändert. Es wurde nichts überschrieben.");
+      if ((handlerId && !(await database.handlers.get(handlerId))) ||
+          (dogId && !(await database.dogs.get(dogId)))) throw new Error("Stelle zuerst die zugehörigen Profile wieder her.");
+      const updatedAt = new Date(Math.max(Date.now(), Date.parse(deletedAt) + 1)).toISOString();
+      const restored = { ...record, updatedAt };
+      await table.add(restored);
+      await queueSyncChange(database, entity, id, "upsert", updatedAt, restored);
+    });
+  };
+}
+
+export function deleteResult(id: string, database: THSDatabase = db) {
+  return removeRecord("results", id, database);
 }
 
 export async function saveHandlerProfile(
@@ -289,46 +319,12 @@ export async function saveDogProfile(
   return next.id;
 }
 
-export async function deleteHandlerProfile(
-  id: string,
-  database: THSDatabase = db,
-) {
-  if (await database.results.where("handlerId").equals(id).count())
-    throw new Error(
-      "Der Hundeführer wird bereits in Ergebnissen verwendet und kann nicht gelöscht werden.",
-    );
-  const now = new Date().toISOString();
-  await database.transaction(
-    "rw",
-    database.handlers,
-    database.syncQueue,
-    database.syncMeta,
-    async () => {
-      await database.handlers.delete(id);
-      await queueSyncChange(database, "handlers", id, "delete", now);
-    },
-  );
+export function deleteHandlerProfile(id: string, database: THSDatabase = db) {
+  return removeRecord("handlers", id, database);
 }
 
-export async function deleteDogProfile(
-  id: string,
-  database: THSDatabase = db,
-) {
-  if (await database.results.where("dogId").equals(id).count())
-    throw new Error(
-      "Der Hund wird bereits in Ergebnissen verwendet und kann nicht gelöscht werden.",
-    );
-  const now = new Date().toISOString();
-  await database.transaction(
-    "rw",
-    database.dogs,
-    database.syncQueue,
-    database.syncMeta,
-    async () => {
-      await database.dogs.delete(id);
-      await queueSyncChange(database, "dogs", id, "delete", now);
-    },
-  );
+export function deleteDogProfile(id: string, database: THSDatabase = db) {
+  return removeRecord("dogs", id, database);
 }
 
 export async function saveImportedData(

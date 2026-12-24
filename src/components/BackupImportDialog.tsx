@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Backup } from "../data/backup";
 import { Button } from "./ui/button";
@@ -30,6 +31,14 @@ export function BackupImportDialog({
     title.current?.focus();
   }, [state.kind]);
 
+  // Finish dismissal synchronously so a queued close event cannot cancel a
+  // second import when the user immediately chooses another backup.
+  const dismiss = () => {
+    if (state.kind === "busy") return;
+    dialog.current?.close();
+    onClose();
+  };
+
   return (
     <dialog
       ref={dialog}
@@ -37,10 +46,11 @@ export function BackupImportDialog({
       aria-labelledby="import-title"
       aria-describedby={state.kind === "busy" ? undefined : "import-message"}
       onCancel={(event) => {
-        if (state.kind === "busy") event.preventDefault();
+        event.preventDefault();
+        dismiss();
       }}
-      onClose={onClose}
     >
+      <button type="button" className="dialog-close" aria-label="Fenster schließen" disabled={state.kind === "busy"} onClick={dismiss}><X aria-hidden="true" /></button>
       <h2 id="import-title" ref={title} tabIndex={-1}>{titles[state.kind]}</h2>
       {state.kind === "conflict" ? (
         <>
@@ -57,7 +67,7 @@ export function BackupImportDialog({
             <Button type="button" variant="secondary" onClick={() => onResolve(state.backup, true)}>
               Vorhandene ersetzen
             </Button>
-            <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>
+            <Button type="button" variant="ghost" onClick={dismiss}>
               Abbrechen
             </Button>
           </div>
@@ -65,7 +75,7 @@ export function BackupImportDialog({
       ) : state.kind !== "busy" && (
         <>
           <p id="import-message">{state.message}</p>
-          <Button type="button" onClick={() => dialog.current?.close()}>
+          <Button type="button" onClick={dismiss}>
             {state.kind === "success" ? "Fertig" : "Schließen"}
           </Button>
         </>

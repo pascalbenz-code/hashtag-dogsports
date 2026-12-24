@@ -1,3 +1,4 @@
+import { useFormUndo } from "./feedbackContext";
 import { useId, useState, type ReactNode } from "react";
 import { Info, RotateCcw, Scale, X } from "lucide-react";
 import {
@@ -87,14 +88,20 @@ export function DigitalJudgeForm<TLevel extends string>({
     score.exercises.map((exercise) => [exercise.exerciseId, exercise]),
   );
 
+  const undo = useFormUndo();
   const reset = () => {
+    undo.offer("Bewertung zurückgesetzt", () => {
+      setFaults(faults);
+      setTriggers(triggers);
+      setRevision(current => current + 1);
+    });
     setFaults({});
     setTriggers({});
     setRevision((current) => current + 1);
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" onChangeCapture={undo.invalidate}>
       <Card className="judge-summary">
         <div>
           <p className="eyebrow text-teal">DIGITALER LEISTUNGSRICHTER</p>

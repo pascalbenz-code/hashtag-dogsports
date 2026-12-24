@@ -116,7 +116,7 @@ try {
   assert.equal(matrixCases.length,20);
   for(const [index,test] of matrixCases.entries()){
     const input=test.input,hl=input.className==='VDH-HL';
-    await page.getByRole('button',{name:'Neuer Eintrag',exact:true}).click();
+    await page.getByRole('button',{name:'Erstellen',exact:true}).click();
     if(index===0){
       const clear=page.getByRole('button',{name:'Eingaben löschen',exact:true});
       const selected=page.getByRole('combobox',{name:/^Hundeführer/});
@@ -128,6 +128,11 @@ try {
       await clear.press('Space',{delay:1400});
       assert.equal(await selected.inputValue(),'','Holding Space clears inputs');
       assert.equal((await readResults()).length,2,'Clearing must preserve saved results');
+      await page.getByRole('button',{name:'Rückgängig',exact:true}).click();
+      assert.equal(await selected.inputValue(),input.handlerId);
+      // Undo restores the original result ID too. Start a blank entry again.
+      await clear.press('Space',{delay:1400});
+      assert.equal(await selected.inputValue(),'');
       await dismissFeedback();
     }
     await page.getByRole('combobox',{name:/^Hundeführer/}).selectOption(input.handlerId);
@@ -163,6 +168,11 @@ try {
           assert.equal(await remove.count(),1);
           await remove.press('Enter',{delay:1400});
           assert.equal(await remove.count(),0);
+          await page.getByRole('button',{name:'Rückgängig',exact:true}).click();
+          await remove.waitFor();
+          await remove.press('Enter',{delay:1400});
+          assert.equal(await remove.count(),0);
+          await dismissFeedback();
         }
         testedFaultRemoval=true;
         console.log('HOLD_CLEAR_AND_DETAIL_REMOVAL_OK');

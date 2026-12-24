@@ -198,8 +198,8 @@ h3 { font-size: 1.125rem; }
 }
 .app-view :is(h1, h2, h3, p),
 .app-view [data-swipe-card],
-.app-view .app-card:not(:has(table, .recharts-wrapper, [role="slider"])) {
-  touch-action: pan-y;
+.app-view .app-card:not(:has(table, .hurdle-course, .recharts-wrapper, [role="slider"])) {
+  touch-action: pan-y pinch-zoom;
 }
 .app-view--forward {
   animation: view-enter-forward var(--motion-base) var(--ease-sport);
@@ -362,7 +362,7 @@ h3 { font-size: 1.125rem; }
 }
 .result-entry-step {
   min-height: 260px;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   animation: step-enter var(--motion-base) var(--ease-sport);
 }
 .result-entry-step.is-swiping { will-change: transform; }
@@ -637,7 +637,7 @@ html[data-navigation-direction="lateral"]::view-transition-new(app-view) {
 }
 .app-dialog > * + * { margin-top: 1rem; }
 
-.notification-count { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 1px 4px; border-radius: 20px; background: #b91c1c; color: white; font-size: 11px; font-weight: 800; }
+.notification-count { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 1px 4px; border-radius: 20px; background: #11638a; color: white; font-size: 11px; font-weight: 800; }
 .header-cloud-button {
   position: relative;
   display: grid;
@@ -660,8 +660,8 @@ html[data-navigation-direction="lateral"]::view-transition-new(app-view) {
 }
 .header-cloud-button.synced .cloud-indicator { background: #22c55e; }
 .header-cloud-button.syncing .cloud-indicator { background: #f59e0b; }
-.header-cloud-button.error .cloud-indicator,
-.header-cloud-button.offline .cloud-indicator { background: #ef4444; }
+.header-cloud-button.error .cloud-indicator { background: #ef4444; }
+.header-cloud-button.offline .cloud-indicator { background: var(--warning); }
 .cloud-state {
   display: flex;
   align-items: center;
@@ -866,8 +866,8 @@ html[data-navigation-direction="lateral"]::view-transition-new(app-view) {
   color: #1756a0;
 }
 .q-red {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--primary-soft);
+  color: var(--pill-ink);
 }
 .score {
   display: flex;
@@ -956,8 +956,8 @@ html[data-navigation-direction="lateral"]::view-transition-new(app-view) {
   color: #845800;
 }
 .judge-rating.deficient {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 .judge-exercise {
   padding: 0;

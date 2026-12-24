@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
-  ArrowRight, ChevronLeft, ChevronRight, CircleHelp, CloudOff, Eye, EyeOff,
+  ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, CircleHelp, CloudOff, Eye, EyeOff,
   LoaderCircle, LockKeyhole, Mail, ShieldCheck, X,
 } from "lucide-react";
 import type { CloudSyncController } from "../hooks/useCloudSync";
 import { CloudSyncPanel } from "./CloudSyncPanel";
+import { ScreenGestures } from "./ScreenGestures";
 import { ThemeSelector } from "./ThemeSettings";
 import { Button } from "./ui/button";
 
@@ -87,6 +88,12 @@ function AccessForm({ cloud }: { cloud: CloudSyncController }) {
 
   return (
     <form className="access-form" onSubmit={submit}>
+      <ScreenGestures
+        viewKey={mode}
+        onBack={mode !== "login" && !busy ? () => switchMode("login") : undefined}
+        onRefresh={!busy && !email && !password && mode === "login"
+          ? async () => window.location.reload() : undefined}
+      />
       <img className="app-icon" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="62" height="62" />
       <h1 aria-live="polite">{title}</h1>
       <p>{description}</p>
@@ -126,7 +133,7 @@ function AccessForm({ cloud }: { cloud: CloudSyncController }) {
           {mode === "login" ? (
             <>Noch kein Konto? <button type="button" className="link" onClick={() => switchMode("register")}>Registrieren</button></>
           ) : (
-            <button type="button" className="link" onClick={() => switchMode("login")}>Zurück zur Anmeldung</button>
+            <button type="button" className="link" onClick={() => switchMode("login")}><ArrowLeft size={18} aria-hidden="true" /> Zurück zur Anmeldung</button>
           )}
         </div>
       </fieldset>

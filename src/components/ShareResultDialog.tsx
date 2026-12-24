@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CompetitionResult } from "../domain/types";
 import type { Club } from "../domain/community";
@@ -59,6 +60,7 @@ export function ShareResultDialog({
         if (!busy) close();
       }}
     >
+      <button type="button" className="dialog-close" aria-label="Fenster schließen" disabled={busy} onClick={close}><X aria-hidden="true" /></button>
       <h2 id="share-result-title">Im Verein teilen</h2>
       {success ? (
         <>

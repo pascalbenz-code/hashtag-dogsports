@@ -28,8 +28,8 @@ Apple nutzt abgestufte Textstile und unterstützt dynamische Schriftgrößen. F�
 | Abschnitt | 24 px | Verlauf und Bestleistungen |
 | Gruppentitel | 18 px | Zuordnung, Übungen, Kontodaten |
 | Fließtext und Eingabe | 16 px | Lesen und direktes Bearbeiten |
-| Aktion und Erklärung | 14–15 px | Feldnamen, Tasten, aktiver Navigationspunkt, ergänzende Hinweise |
-| Kompakte Information | 12–13 px | Schmale Navigation, Status und kurze Metadaten |
+| Aktion und Erklärung | 14–15 px | Feldnamen, Tasten und ergänzende Hinweise |
+| Kompakte Information | 10,5–13 px | Navigation, Status und kurze Metadaten |
 | Kennzahl | 32–56 px | Turnieranzahl und Gesamtwertung |
 
 Die Überschriften verwenden etwa 1,18 Zeilenhöhe und leicht engere Laufweite. Fließtext erhält meist 1,5 Zeilenhöhe. Für Zeiten und Punkte bleiben Ziffernbreiten konstant. So lässt sich eine geänderte Wertung leichter mit der vorherigen vergleichen.
@@ -42,7 +42,7 @@ Einzeilige Felder, Auswahllisten und Schaltflächen haben die Kapselform der Nav
 
 ## 02 · Markenfarben und Material
 
-Die sechs Farben des bisherigen Banners bleiben erhalten. Ihre Rolle richtet sich nach dem Untergrund und der Bedeutung eines Elements. Zusätzliche neutrale Abstufungen strukturieren die Flächen. Rot und Grün bleiben fachlichen Zuständen vorbehalten.
+Die sechs Farben des bisherigen Banners bleiben erhalten. Ihre Rolle richtet sich nach dem Untergrund und der Bedeutung eines Elements. Zusätzliche neutrale Abstufungen strukturieren die Flächen. Die 60/30/10-Regel steuert das visuelle Gewicht je Ansicht. Rund 60 Prozent entfallen auf den neutralen Grund, rund 30 Prozent auf die blaugrauen Glasflächen und rund 10 Prozent auf die Akzente Hauptblau und Cyan. Dabei zählen Fotos und wechselnde Nutzerdaten als Inhalt. Die Anteile sind Gestaltungsrichtwerte. Rot kennzeichnet ausschließlich Löschen und Fehler. Positive Qualifikationen, ungelesene Mitteilungen und Offline-Hinweise verwenden eigene Farbrollen.
 
 <!-- colors -->
 
@@ -91,9 +91,13 @@ Auf dem Desktop belegt das Foto 51 Prozent des Inhaltsbereichs. Die Anmeldekarte
 
 ### Navigation
 
-Die Startseite führt zu THS und IBGH. Innerhalb eines Moduls bleiben fünf Ziele in stabiler Reihenfolge verfügbar. Unter 71 rem schwebt die Leiste über dem unteren Bildschirmrand. Die Schritttasten der Ergebniserfassung halten darüber Abstand. Auf breiten Bildschirmen sitzt die Leiste in der Kopfzeile. Profile und Kontostatus gehören zu beiden Modulen.
+Die fünf Ziele behalten nach der Anmeldung ihre Position. Von links nach rechts stehen Home, Richter, Erstellen, Ergebnisse und Profil. Home führt im Sportbereich zur jeweiligen Übersicht. Der Markenname führt zur Modulauswahl. Auf der Startseite fragt die App bei mehreren passenden Sportbereichen nach, welches Modul geöffnet werden soll. „Ergebnisse“ fasst Liste und Statistik zusammen. Im IBGH-Modul verweisen die vorbereiteten Bereiche auf den verfügbaren Leistungsrichter.
 
-Die Liquid-Glass-Leiste kombiniert einen weichgezeichneten Hintergrund mit Lichtkanten. Die blaue Kapsel („Name Pill“) zeigt den Namen des aktiven Ziels und gleitet bei einem Wechsel zum neuen Symbol. Die vier übrigen Symbole behalten mindestens 44 × 44 CSS-Pixel Bedienfläche. Bei wenig Platz werden „Leistungsrichter“ und „Neuer Eintrag“ zu „Richter“ und „Neu“. Für assistive Technik bleiben die Namen vollständig und das aktive Ziel ist mit `aria-current="page"` markiert. Tippen, Tastatur, Wischen und der Browserverlauf verwenden denselben Navigationszustand.
+Die Umsetzung orientiert sich an Nielsens Prinzipien der sichtbaren Systemrückmeldung, des Wiedererkennens und der Benutzerkontrolle. Jedes Symbol trägt ein sichtbares Textlabel. Die blaue Kapsel markiert das aktive Ziel zusätzlich zu `aria-current="page"`. Ein X beendet einen Ablauf oder schließt einen Dialog. Ein Pfeil nach links führt eine Ansicht oder einen Schritt zurück. Eine Lupe zeigt die Suche, das Zahnrad öffnet Einstellungen und die Glocke die Mitteilungen.
+
+Unter 71 rem schwebt die Leiste über dem unteren Bildschirmrand. Schritttasten und Speichern bleiben darüber erreichbar. Dialoge öffnen sich im unteren Bildschirmbereich. Auf breiten Bildschirmen sitzt die Leiste mittig in der Kopfzeile.
+
+Eine Rechtsgeste ab den ersten 24 CSS-Pixeln am linken Rand führt bei mindestens 72 Pixeln Weg zum vorherigen Schritt oder zur vorherigen Ansicht. Am Seitenanfang löst Herunterziehen um mindestens 88 Pixel beim Loslassen einen neuen Datenabgleich aus. Offene Eingaben bleiben im aktuellen Formular. Systemgesten des Browsers können Vorrang haben. Formfelder, Dialoge, Schaltflächen, Tabellen und Diagramme lösen keine dieser Gesten aus.
 
 Bei der Ergebniserfassung zeigt die aktive Kapsel auf kleinen Bildschirmen Nummer und Namen des Schritts. Die anderen Schritte bleiben als nummerierte Tasten erreichbar. Auch Profilarten, Vereinsansichten und Prüfungsstufen nutzen die blaue Auswahlkapsel. Die Beschriftung bleibt dort für alle Optionen sichtbar.
 
@@ -117,7 +121,7 @@ Beim digitalen Leistungsrichter steht die laufende Summe neben der Prüfungsstuf
 
 ### Interaktion im Browser
 
-Das Ziel für reguläre Bedienelemente sind mindestens 44 CSS-Pixel Höhe. Die Anmeldung nutzt 54 Pixel. Die Bildwähler sind mobil mindestens 28 × 34 Pixel groß und auf dem Desktop mindestens 32 × 44 Pixel. Apples verbreitete Empfehlung von 44 × 44 pt für iOS dient als Orientierung. WCAG 2.2 unterscheidet beim AA-Kriterium 2.5.8 eine Mindestgröße von 24 × 24 CSS-Pixeln mit Ausnahmen und beim AAA-Kriterium 2.5.5 die erweiterte Größe von 44 × 44 CSS-Pixeln.
+Für Tippflächen gilt eine Mindestgröße von 44 × 44 CSS-Pixeln. Bei Kontrollkästchen gehört die zugehörige Beschriftung zur aktiven Fläche. Die Anmeldung nutzt 54 Pixel hohe Felder. Bei sehr schmalen Geräten lassen sich die Parcoursgrafiken horizontal verschieben. Apples verbreitete Empfehlung von 44 × 44 pt für iOS dient als Orientierung. WCAG 2.2 unterscheidet beim AA-Kriterium 2.5.8 eine Mindestgröße von 24 × 24 CSS-Pixeln mit Ausnahmen und beim AAA-Kriterium 2.5.5 die erweiterte Größe von 44 × 44 CSS-Pixeln.
 
 Sichtbarer Tastaturfokus, dauerhaft sichtbare Feldnamen, Passwortanzeige und passende Autovervollständigung helfen bei der Eingabe. Das Systemfarbschema steuert Hell- und Dunkelmodus. Reduzierte Bewegung deaktiviert CSS-Übergänge und Animationen. Bilder und Schrift sind im PWA-Cache enthalten.
 
@@ -131,6 +135,8 @@ Löschaktionen verwenden den gemeinsamen `HoldToConfirmButton`. Die Taste zeigt 
 
 Das gilt für Datensätze, aktuelle Eingaben, beide Profilarten, einzelne Detailfehler, das Zurücksetzen der Richterbewertung, das Zurückziehen von Beiträgen und den Vereinsaustritt. Beim Austritt weist die Vereinsseite auf die Entfernung der geteilten Beiträge hin. Der Löschschutz für Profile, die in Ergebnissen verwendet werden, bleibt bestehen.
 
+„Rückgängig“ erscheint für acht Sekunden. Ergebnisse und Profile behalten beim Wiederherstellen ihre ID und ihren Erstellungszeitpunkt. Ein neuer Änderungszeitpunkt sorgt für den Cloud-Abgleich. Ein bestehender Eintrag oder eine geänderte Kontobindung verhindert das Überschreiben. Bei Formularen und Bewertungen gilt das Angebot bis zur nächsten Eingabe oder bis zum Verlassen der Ansicht. Ein Beitrag oder eine Mitgliedschaft wird erst nach Ablauf der Frist oder Verwerfen der Meldung serverseitig entfernt. Das Schließen der App vor Ablauf kann die Aktion abbrechen.
+
 ### Qualitätssicherung
 
 Die Browserprüfung mit Chromium umfasst 320, 390, 768, 1024, 1280 und 1440 Pixel breite Ansichten je nach Bildschirm. Für die geschützten Bereiche setzt der lokale Browser-Test synthetische Sitzungen und simulierte Supabase-Antworten ein. Die gezeigten Werte stammen aus Testdaten. Die echte Anmeldung und die Synchronisierung mit Supabase wurden mangels Projektkonfiguration nicht live geprüft.
@@ -143,6 +149,10 @@ Die Browserprüfung mit Chromium umfasst 320, 390, 768, 1024, 1280 und 1440 Pixe
 - [Color](https://developer.apple.com/design/human-interface-guidelines/color) und [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode) für bedeutungsbezogene Farbrollen auf hellen und dunklen Flächen.
 - [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) und [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) für die Trennung von Navigation und Inhalt sowie stabile Ziele.
 - [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) und [UI Design Dos and Don’ts](https://developer.apple.com/design/tips/) für Aktionshierarchie, Lesbarkeit und Bedienflächen.
+
+### Usability-Heuristiken
+
+- [Jakob Nielsen · 10 Usability Heuristics for User Interface Design](https://www.nngroup.com/articles/ten-usability-heuristics/) für erkennbare Navigation, Rückmeldung und Fehlervermeidung.
 
 ### Webstandards als Prüfkriterien
 

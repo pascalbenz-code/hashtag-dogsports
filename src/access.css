@@ -45,7 +45,7 @@
 .sport-caption span { color: #59d3f9; }
 .gallery-controls, .gallery-pages { display: flex; align-items: center; gap: .75rem; }
 .gallery-pages { margin-right: auto; gap: 0; }
-.gallery-pages button { min-width: 32px; height: 44px; padding: 0 6px; }
+.gallery-pages button { min-width: 44px; height: 44px; padding: 0 6px; }
 .gallery-pages button::before {
   content: "";
   display: block;
@@ -177,7 +177,6 @@
   .sport-gallery::after { background: linear-gradient(#020d1b99, transparent 40%, #020d1b66); }
   .sport-caption, .gallery-controls > button, .app-icon { display: none; }
   .gallery-pages { margin: auto; }
-  .gallery-pages button { min-width: 28px; height: 34px; }
   .gallery-pages button::before { height: 6px; width: 6px; }
   .gallery-pages [aria-current=true]::before { width: 24px; }
   .access-panel {

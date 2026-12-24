@@ -7,6 +7,7 @@ import {
   Sparkles,
   Trophy,
   UserRound,
+  Undo2,
   X,
 } from "lucide-react";
 import {
@@ -20,7 +21,6 @@ import { FeedbackContext } from "./feedbackContext";
 import {
   appendFeedback,
   getActiveFeedback,
-  removeActiveFeedback,
   type FeedbackEvent,
   type FeedbackKind,
   type QueuedFeedback,
@@ -62,9 +62,11 @@ function FeedbackIcon({ kind }: { kind: FeedbackKind }) {
 export function FeedbackCenter({
   feedback,
   onDismiss,
+  onUndo,
 }: {
   feedback: QueuedFeedback | null;
   onDismiss: () => void;
+  onUndo?: () => void;
 }) {
   return (
     <div
@@ -77,7 +79,7 @@ export function FeedbackCenter({
           className={`feedback-card feedback-${feedback.kind} pointer-events-auto`}
           role="status"
         >
-          <FeedbackIcon kind={feedback.kind} />
+          {!feedback.undo && <FeedbackIcon kind={feedback.kind} />}
           <div className="feedback-copy">
             <strong>{feedback.title}</strong>
             {feedback.message ? <p>{feedback.message}</p> : null}
@@ -97,6 +99,11 @@ export function FeedbackCenter({
               </div>
             ) : null}
           </div>
+          {feedback.undo && (
+            <button type="button" className="undo-action" onClick={onUndo}>
+              <Undo2 aria-hidden="true" size={18} /> Rückgängig
+            </button>
+          )}
           <button
             type="button"
             className="feedback-close"
@@ -116,7 +123,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(0);
   const active = getActiveFeedback(queue);
   const dismiss = useCallback(
-    () => setQueue((current) => removeActiveFeedback(current)),
+    (id?: string) => setQueue((current) => id ? current.filter(item => item.id !== id) : current.slice(1)),
     [],
   );
   const notify = useCallback((event: FeedbackEvent) => {
@@ -126,19 +133,40 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     return id;
   }, []);
 
+  const settled = useRef<string | null>(null);
+  const settle = useCallback(async (undo: boolean) => {
+    if (!active || settled.current === active.id) return;
+    settled.current = active.id;
+    dismiss(active.id);
+    try {
+      if (undo) {
+        await active.undo?.();
+        notify({ kind: "saved", title: "Rückgängig gemacht" });
+      } else {
+        await active.onExpire?.();
+      }
+    } catch (error) {
+      notify({
+        kind: "error",
+        title: undo ? "Wiederherstellung fehlgeschlagen" : "Änderung fehlgeschlagen",
+        message: error instanceof Error ? error.message : "Bitte erneut versuchen.",
+      });
+    }
+  }, [active, dismiss, notify]);
+
   useEffect(() => {
     if (!active) return;
     const timer = window.setTimeout(
-      dismiss,
-      active.durationMs ?? DEFAULT_DURATION[active.kind],
+      () => void settle(false),
+      active.durationMs ?? (active.undo ? 8000 : DEFAULT_DURATION[active.kind]),
     );
     return () => window.clearTimeout(timer);
-  }, [active, dismiss]);
+  }, [active, settle]);
 
   return (
     <FeedbackContext.Provider value={{ notify, dismiss }}>
       {children}
-      <FeedbackCenter feedback={active} onDismiss={dismiss} />
+      <FeedbackCenter feedback={active} onDismiss={() => void settle(false)} onUndo={() => void settle(true)} />
     </FeedbackContext.Provider>
   );
 }

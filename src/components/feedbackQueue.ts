@@ -16,6 +16,8 @@ export interface FeedbackEvent {
   message?: string;
   qualifications?: readonly Qualification[];
   durationMs?: number;
+  undo?: () => void | Promise<void>;
+  onExpire?: () => Promise<void>;
 }
 
 export interface QueuedFeedback extends FeedbackEvent {
@@ -26,7 +28,7 @@ export const appendFeedback = (
   queue: readonly QueuedFeedback[],
   event: FeedbackEvent,
   id: string,
-): QueuedFeedback[] => [...queue, { ...event, id }];
+): QueuedFeedback[] => event.undo ? [{ ...event, id }, ...queue] : [...queue, { ...event, id }];
 
 export const removeActiveFeedback = (
   queue: readonly QueuedFeedback[],

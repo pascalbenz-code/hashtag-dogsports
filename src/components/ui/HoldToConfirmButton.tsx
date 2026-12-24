@@ -7,6 +7,26 @@ const HOLD_MS = 1200;
 const duration = (HOLD_MS / 1000).toLocaleString("de-DE");
 type Press = number | "Enter" | " ";
 
+// A successful hold can replace the button before the finger lifts. The
+// synthesized click must not hit a different control underneath it.
+function consumeReleaseClick(pointerId: number) {
+  const controller = new AbortController();
+  const options = { capture: true, signal: controller.signal };
+  const stop = () => controller.abort();
+  window.addEventListener("pointerdown", stop, options);
+  window.addEventListener("pointercancel", stop, options);
+  window.addEventListener("blur", stop, options);
+  window.addEventListener("pointerup", (event) => {
+    if (event.pointerId === pointerId) window.setTimeout(stop, 600);
+  }, options);
+  window.addEventListener("click", (event) => {
+    if (event.detail === 0) return; // Keyboard or assistive activation.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    stop();
+  }, options);
+}
+
 interface HoldToConfirmProps {
   label: string;
   onConfirm: () => void | Promise<void>;
@@ -59,6 +79,7 @@ export function HoldToConfirmButton({
       const elapsed = performance.now() - started;
       if (elapsed >= HOLD_MS) {
         stop();
+        if (typeof press === "number") consumeReleaseClick(press);
         void confirm();
         return;
       }

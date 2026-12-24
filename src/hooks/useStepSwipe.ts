@@ -7,7 +7,7 @@ interface SwipePoint {
 }
 
 const INTERACTIVE_SELECTOR =
-  "input, select, textarea, button, a, [role='button'], [contenteditable='true'], [data-no-step-swipe]";
+  "input, select, textarea, button, a, .hurdle-course, [role='button'], [contenteditable='true'], [data-no-step-swipe]";
 
 export function isInteractiveSwipeTarget(target: EventTarget | null) {
   if (!target || typeof target !== "object") return false;

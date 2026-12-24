@@ -18,7 +18,7 @@ Technologien: React 19, TypeScript, Vite 8, Tailwind CSS 4, Radix Slot/CVA, Dexi
 
 ## Module und Navigation
 
-Nach erfolgreicher Supabase-Anmeldung zeigt die Startseite die Modulauswahl. Jedes aktive Modul besitzt eine mobile Navigation mit Dashboard, Leistungsrichter, Ergebnisse, Neuer Eintrag und Statistik.
+Nach erfolgreicher Supabase-Anmeldung zeigt die Startseite die Modulauswahl. Die fünf festen Navigationsziele heißen Home, Richter, Erstellen, Ergebnisse und Profil. Unter Ergebnisse stehen Liste und Statistik zur Wahl.
 
 | Bereich | Tatsächlicher Stand |
 | --- | --- |
@@ -54,10 +54,10 @@ Backups verwenden JSON-Schema-Version 3 und enthalten Ergebnisse sowie Profile. 
 THS-Wizard-Regression und wiederholbarer Selbsttest mit 20 Neuanlagen/Bearbeitungen: `docs/THS_EDITOR_REGRESSION.md`, Befehl `npm run test:browser:ths`. Schrittwechsel und Speichern besitzen getrennte Button-Identitäten, damit „Weiter“ keine native Submit-Aktion auslöst.
 
 - Auth-Gate blockiert die komplette Fachanwendung ohne gültige Sitzung.
-- Startseite: zwei gleich breite Bildkacheln für THS/IBGH, auch mobil nebeneinander. Unveränderte Originalgrafiken: `public/module-ths.png`, `public/module-ibgh.png`; bedienbare Buttons mit Modulnamen als zugänglicher Beschriftung. Kontogebundene Ausblendungen bleiben wirksam.
+- Startseite: zwei gleich breite Bildkacheln für THS/IBGH, auf schmalen Ansichten übereinander. Sportmotive in `public/jump.webp` und `public/heel.webp`; bedienbare Buttons mit Modulnamen als zugänglicher Beschriftung. Kontogebundene Ausblendungen bleiben wirksam.
 - Modulkopfzeile: ausschließlich `MODUL THS` oder `MODUL IBGH`, unabhängig vom aktiven Tab. Globale Ansichten behalten ihre eigene Beschriftung; Profilverwaltung bleibt global erreichbar.
 - THS-Erfassung: Zuordnung → Prüfungsdaten → Leistungsdaten; Zwischenspeichern/Wiederaufnehmen und Wischgesten.
-- App-Wischsteuerung: Dashboard → Leistungsrichter → Ergebnisse → Neuer Eintrag → Statistik nach links; nach rechts entlang des Browser-Verlaufs. Innerhalb des THS-Formulars wechseln Gesten zunächst die drei Eingabeschritte; am ersten/letzten Schritt führen sie zur Ergebnisliste/Statistik. Formfelder, Diagramme, Tabellen und Bildschirmränder bleiben geschützt.
+- App-Wischsteuerung: Dashboard → Leistungsrichter → Neuer Eintrag → Ergebnisse → Statistik nach links; nach rechts entlang des Browser-Verlaufs. Innerhalb des THS-Formulars wechseln Gesten zunächst die drei Eingabeschritte; am ersten und letzten Schritt führen sie zum Leistungsrichter bzw. zur Ergebnisliste. Vom linken Rand geht es zurück. Herunterziehen am oberen Seitenrand löst eine Aktualisierung ohne Verlust offener Eingaben aus.
 - Ergebnisbearbeitung wird aus der Ergebnisliste geöffnet; finales Speichern leert die Maske.
 - Referenzgrafiken für Hürde, Slalom und Hindernislauf sind interaktiv überlagert; hinterlegte Fehler werden rot markiert.
 - System/Hell/Dunkel ist über CSS-Tokens umgesetzt und in `dogsports-theme` gespeichert.

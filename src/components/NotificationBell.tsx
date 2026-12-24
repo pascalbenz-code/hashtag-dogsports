@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import {
   loadNotifications,
   markNotificationsRead,
@@ -78,6 +78,7 @@ export function NotificationBell({
         className="app-dialog"
         aria-labelledby="notifications-title"
       >
+      <button type="button" className="dialog-close" aria-label="Fenster schließen" onClick={() => dialog.current?.close()}><X aria-hidden="true" /></button>
         <h2 id="notifications-title">Benachrichtigungen</h2>
         <p className="text-sm text-muted">
           Neuigkeiten aus deinen Vereinen. Aktualisierung alle 30 Sekunden,

@@ -1,52 +1,40 @@
 import type { CSSProperties } from "react";
-import { BarChart3, ClipboardList, Home, Plus, Scale } from "lucide-react";
-import { TAB_ORDER, type SportModule, type Tab } from "../domain/appNavigation";
+import { ClipboardList, House, Plus, Scale, UserRound } from "lucide-react";
+import { PRIMARY_TABS, type PrimaryTab, type SportModule } from "../domain/appNavigation";
 
 const destinations = {
-  dashboard: { icon: Home, label: "Dashboard", compact: "Dashboard" },
-  judge: { icon: Scale, label: "Leistungsrichter", compact: "Richter" },
-  results: { icon: ClipboardList, label: "Ergebnisse", compact: "Ergebnisse" },
-  new: { icon: Plus, label: "Neuer Eintrag", compact: "Neu" },
-  stats: { icon: BarChart3, label: "Statistik", compact: "Statistik" },
+  dashboard: { icon: House, label: "Home" },
+  judge: { icon: Scale, label: "Richter" },
+  new: { icon: Plus, label: "Erstellen" },
+  results: { icon: ClipboardList, label: "Ergebnisse" },
+  profiles: { icon: UserRound, label: "Profil" },
 };
 
-interface ModuleNavigationProps {
-  sportModule: SportModule;
-  tab: Tab;
-  onNavigate: (next: Tab) => void;
-}
-
-export function ModuleNavigation({ sportModule, tab, onNavigate }: ModuleNavigationProps) {
+export function ModuleNavigation({ sportModule, active, onNavigate }: {
+  sportModule: SportModule | null;
+  active: PrimaryTab;
+  onNavigate: (tab: PrimaryTab) => void;
+}) {
   return (
     <nav
       className="module-nav"
-      aria-label={`Navigation ${sportModule.toUpperCase()}`}
-      style={{
-        "--active-index": TAB_ORDER.indexOf(tab),
-        "--inactive-count": TAB_ORDER.length - 1,
-      } as CSSProperties}
+      aria-label={sportModule ? `Navigation ${sportModule.toUpperCase()}` : "Navigation"}
+      style={{ "--active-index": PRIMARY_TABS.indexOf(active) } as CSSProperties}
     >
       <div className="module-nav-track">
         <span className="module-nav-pill" aria-hidden="true" />
-        {TAB_ORDER.map((key) => {
-          const { icon: Icon, label, compact } = destinations[key];
-          const active = key === tab;
+        {PRIMARY_TABS.map((key) => {
+          const { icon: Icon, label } = destinations[key];
           return (
             <button
               key={key}
               type="button"
+              aria-current={active === key ? "page" : undefined}
               aria-label={label}
-              title={label}
-              aria-current={active ? "page" : undefined}
-              onClick={() => {
-                if (!active) onNavigate(key);
-              }}
+              onClick={() => onNavigate(key)}
             >
               <Icon aria-hidden="true" />
-              <span className="module-nav-name" aria-hidden="true">
-                <span className="nav-full">{label}</span>
-                <span className="nav-compact">{compact}</span>
-              </span>
+              <span className="module-nav-name">{label}</span>
             </button>
           );
         })}

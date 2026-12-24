@@ -170,11 +170,17 @@ try{
   for(const width of [320,390,1280]){
    await page.setViewportSize({width,height:844});
    await page.emulateMedia({colorScheme:width===320?'dark':'light',reducedMotion:width===390?'no-preference':'reduce'});
-   for(const tab of ['Dashboard','Leistungsrichter','Ergebnisse','Neuer Eintrag','Statistik']){
+   for(const tab of ['Home','Richter','Erstellen','Ergebnisse','Profil']){
     const target=nav.getByRole('button',{name:tab,exact:true});
     if(width===1280)await target.press('Enter');
     else await target.tap();
     await checkNamePill(tab);
+    assert.deepEqual(await nav.locator('.module-nav-name').allTextContents(),['Home','Richter','Erstellen','Ergebnisse','Profil']);
+    assert(await nav.locator('.module-nav-name').evaluateAll(names=>names.every(el=>el.offsetWidth>0 && el.offsetHeight>0)));
+    if(tab==='Profil'){
+     await page.getByRole('heading',{name:'Hundeführer & Hunde'}).waitFor();
+     await nav.getByRole('button',{name:'Home',exact:true}).click();
+    }
     assert.equal((await page.locator('.header-brand-button').innerText()).trim(),`MODUL ${module}`);
     assert.equal(await page.locator('.header-brand-button .crumb').count(),0);
    }
@@ -191,7 +197,7 @@ try{
  console.log('MODULE_CARDS_RESPONSIVE_LINKS_AND_HEADERS_OK');
 
  await page.getByRole('button',{name:'THS',exact:true}).click();
- await page.getByRole('button',{name:'Neuer Eintrag',exact:true}).click();
+ await page.getByRole('button',{name:'Erstellen',exact:true}).click();
  await page.getByRole('heading',{name:'Ergebnis erfassen'}).waitFor();
  await page.waitForTimeout(300);
  const stepBar=await page.locator('.result-entry-navigation').boundingBox();
@@ -218,12 +224,29 @@ try{
    Math.abs(parseFloat(lens.width)-active.offsetWidth)<1 &&
    Math.abs(parseFloat(lens.left)-active.parentElement.offsetLeft)<1;
  }),'Mobile step must show the full active label inside the selection pill');
+ await swipe('.result-entry-step',5,180);
+ await page.getByRole('heading',{name:/Schritt 1:/}).waitFor();
+ await swipe('.result-entry-step',300,110);
+ await page.getByRole('heading',{name:/Schritt 2:/}).waitFor();
  await swipe('.result-entry-step',100,300);
  await page.getByRole('heading',{name:/Schritt 1:/}).waitFor();
- await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+ await swipe('.result-entry-step',6,170);
+ await page.getByRole('heading',{name:'Turnierhundsport',exact:true}).waitFor();
+ await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+ const pull=async distance=>page.locator('.app-swipe-surface').evaluate((el,distance)=>{
+  for (const [type,y] of [['touchstart',120],['touchmove',120+distance],['touchend',120+distance]]){
+   const t=new Touch({identifier:4,target:el,clientX:150,clientY:y});
+   el.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==='touchend'?[]:[t],changedTouches:[t]}));
+  }
+ },distance);
+ await pull(30);
+ assert.equal(await page.locator('.gesture-indicator').count(),0);
+ await pull(130);
+ await page.getByText('Daten aktualisiert',{exact:true}).waitFor();
+ console.log('EDGE_BACK_AND_PULL_REFRESH_OK');
  await swipe('.app-swipe-surface',300,100);
  await page.getByRole('heading',{name:/Unterordnung VDH-VK1/}).waitFor();
- await checkNamePill('Leistungsrichter');
+ await checkNamePill('Richter');
  console.log('MOBILE_LAYOUT_AND_SWIPE_OK',JSON.stringify(editorSize));
  const action=name=>page.getByRole('button',{name,exact:true});
  const reset=action('Bewertung zurücksetzen');
@@ -247,6 +270,8 @@ try{
  assert.equal(Number((await fault.inputValue()).replace(',','.')),1,'Cancelled holds must preserve the rating');
  await reset.press('Enter',{delay:1400});
  assert.equal(await fault.inputValue(),'');
+ await action('Rückgängig').click();
+ assert.equal(Number((await fault.inputValue()).replace(',','.')),1);
  console.log('HOLD_PROGRESS_KEYBOARD_AND_CANCELLATION_OK');
  await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
  const stamp='2026-05-10T10:00:00Z';
@@ -272,7 +297,7 @@ try{
  assert(await conflict.evaluate(el=>el.matches(':modal') && el.contains(document.activeElement)),
   'The conflict dialog must have modal keyboard focus');
  await page.keyboard.press('Escape');
- await conflict.waitFor({state:'detached'});
+ await page.locator('dialog[aria-labelledby=import-title]').waitFor({state:'detached'});
  await uploadBackup(backup);
  await conflict.getByRole('button',{name:'Vorhandene überspringen'}).click();
  await finishImport(/3 übersprungen/);
@@ -280,7 +305,7 @@ try{
  await conflict.getByRole('button',{name:'Vorhandene ersetzen'}).click();
  await finishImport(/3 ersetzt/);
  await uploadBackup({app:'unknown'});
- await page.getByRole('dialog',{name:'Import fehlgeschlagen'}).getByRole('button',{name:'Schließen'}).click();
+ await page.getByRole('dialog',{name:'Import fehlgeschlagen'}).getByRole('button',{name:'Schließen',exact:true}).click();
  console.log('BACKUP_IMPORT_DIALOGS_OK');
  const resultCard=page.locator('button[data-swipe-card]').first();
  await resultCard.scrollIntoViewIfNeeded();
@@ -294,12 +319,16 @@ try{
   await page.waitForTimeout(20);
  }
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await page.getByRole('heading',{name:'Statistik THS'}).waitFor();
+ await action('Erstellen').click();
  await page.getByRole('heading',{name:'Ergebnis erfassen'}).waitFor();
  for(const step of [2,3]){
   await swipe('.result-entry-step',300,110);
   await page.getByRole('heading',{name:new RegExp(`Schritt ${step}:`)}).waitFor();
  }
  await swipe('.result-entry-step',300,110);
+ await resultCard.waitFor();
+ await action('Statistik').click();
  await page.getByText('Statistiken vergleichen ausschließlich',{exact:false}).waitFor();
  await page.waitForTimeout(250);
  await page.screenshot({path:'/tmp/dogsports-swipe-statistics.png'});
@@ -318,8 +347,8 @@ try{
  assert.equal(scale.x,1);
  assert.equal(scale.y,1);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- await page.getByRole('heading',{name:'Ergebnis erfassen'}).waitFor();
- await checkNamePill('Neuer Eintrag');
+ await resultCard.waitFor();
+ await checkNamePill('Ergebnisse');
  await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
  await resultCard.waitFor();
  console.log('REVERSE_SWIPE_PRESERVES_SCALE',JSON.stringify(scale));
@@ -335,19 +364,21 @@ try{
  assert(csv.includes('"\'=1+1"'));
  await page.getByRole('button',{name:'Statistik',exact:true}).click();
  await page.waitForTimeout(250);
- await page.getByRole('button',{name:'Leistungsrichter',exact:true}).click();
+ await page.getByRole('button',{name:'Richter',exact:true}).click();
  await page.getByText('DIGITALER LEISTUNGSRICHTER',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Zur Startseite',exact:true}).click();
  await page.getByRole('button',{name:'IBGH',exact:true}).click();
- await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
+ await action('Richter').click();
  await swipe('.app-swipe-surface',300,110);
  await page.getByRole('heading',{name:'Neuer Eintrag',exact:true}).waitFor();
  await swipe('.app-swipe-surface',300,110);
+ await page.getByRole('heading',{name:'Ergebnisse',exact:true}).waitFor();
+ await swipe('.app-swipe-surface',300,110);
  await page.getByRole('heading',{name:'Statistik',exact:true}).waitFor();
  console.log('THS_IBGH_NEW_ENTRY_SWIPE_ORDER_OK');
- await page.getByRole('button',{name:'Leistungsrichter',exact:true}).click();
+ await page.getByRole('button',{name:'Richter',exact:true}).click();
  await page.getByText('DIGITALER LEISTUNGSRICHTER',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Hundeführer und Hunde verwalten',exact:true}).click();
+ await page.getByRole('button',{name:'Profil',exact:true}).click();
  await page.getByRole('heading',{name:'Local Handler',exact:true}).waitFor();
  console.log('IMPORT_CSV_STATS_THS_IBGH_PROFILES_OK');
 
@@ -375,10 +406,16 @@ try{
  await withdraw.click({delay:300});
  assert.equal(testPosts.length,1);
  await withdraw.click({delay:1400});
+ await action('Rückgängig').click();
+ assert.equal(testPosts.length,1);
+ await withdraw.click({delay:1400});
  await page.getByText('Beitrag zurückgezogen.',{exact:true}).waitFor();
  assert.equal(testPosts.length,0);
  const leave=action('Verein verlassen');
  await leave.click();
+ assert.equal(testMembers.length,1);
+ await leave.press('Space',{delay:1400});
+ await action('Rückgängig').click();
  assert.equal(testMembers.length,1);
  await leave.press('Space',{delay:1400});
  await page.getByRole('button',{name:'Verein beitreten',exact:true}).waitFor();
@@ -419,7 +456,7 @@ try{
  await page.getByRole('button',{name:'Benachrichtigungen öffnen, 0 ungelesen',exact:true}).waitFor();
  console.log('QUICK_SHARE_SAVE_AND_SHARE_NOTIFICATION_READ_OK');
 
- await page.getByRole('button',{name:'Darstellung einstellen',exact:true}).click();
+ await page.getByRole('button',{name:'Einstellungen',exact:true}).click();
  await page.getByText('#A000001',{exact:true}).waitFor();
  await page.getByRole('checkbox',{name:'IBGH anzeigen',exact:true}).uncheck();
  await page.getByRole('button',{name:'Zur Startseite',exact:true}).click();
@@ -427,7 +464,7 @@ try{
  await page.reload();
  await page.getByRole('button',{name:'THS',exact:true}).waitFor();
  assert.equal(await page.getByRole('button',{name:'IBGH',exact:true}).count(),0);
- await page.getByRole('button',{name:'Darstellung einstellen',exact:true}).click();
+ await page.getByRole('button',{name:'Einstellungen',exact:true}).click();
  await page.getByRole('button',{name:'Alle Module anzeigen',exact:true}).click();
  await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__invite=data;}}));
  await page.getByRole('button',{name:'Freunde zur App einladen',exact:true}).click();
@@ -438,7 +475,7 @@ try{
  await page.screenshot({path:'/tmp/dogsports-settings-personalization.png',fullPage:true});
  await page.getByRole('button',{name:'Zur Startseite',exact:true}).click();
  await page.getByRole('button',{name:'IBGH',exact:true}).waitFor();
- await page.getByRole('button',{name:'Hundeführer und Hunde verwalten',exact:true}).click();
+ await page.getByRole('button',{name:'Profil',exact:true}).click();
  await page.getByRole('tab',{name:'Hunde (1)',exact:true}).click();
  await page.getByText(/Hund-ID: \+A000001/).waitFor();
  console.log('MODULE_PREFERENCES_INVITE_NATIVE_AND_FALLBACK_IDENTIFIERS_OK');
@@ -462,16 +499,27 @@ try{
  assert(await removeResult.isVisible(),'Cancelling touch must keep the record');
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});
  await page.getByText('0 Datensätze',{exact:true}).waitFor({timeout:4000});
+ await action('Rückgängig').waitFor();
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- await action('Hundeführer und Hunde verwalten').click();
+ await action('Rückgängig').tap();
+ await resultCard.waitFor();
+ await resultCard.tap();
+ await removeResult.press('Enter',{delay:1400});
+ await page.getByText('0 Datensätze',{exact:true}).waitFor();
+ await action('Meldung schließen').click();
+ await action('Profil').click();
  const removeHandler=action('Local Handler löschen');
  await removeHandler.tap();
  await removeHandler.press('Enter',{delay:1400});
  await page.getByRole('tab',{name:'Hundeführer (0)',exact:true}).waitFor();
+ await action('Rückgängig').click();
+ await removeHandler.waitFor();
  await page.getByRole('tab',{name:'Hunde (1)',exact:true}).click();
  await removeDog.tap();
  await removeDog.click({delay:1400});
  await page.getByRole('tab',{name:'Hunde (0)',exact:true}).waitFor();
+ await action('Rückgängig').click();
+ await removeDog.waitFor();
  console.log('HOLD_RESULT_TOUCH_AND_PROFILE_PROTECTION_OK');
 
  violations.push(...await page.evaluate(()=>window.__cspViolations));

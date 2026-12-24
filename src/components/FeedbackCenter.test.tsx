@@ -61,3 +61,14 @@ describe("FeedbackCenter", () => {
     expect(html).not.toContain('role="status"');
   });
 });
+
+it("offers the latest reversible action immediately, then resumes previous messages", () => {
+  const first = appendFeedback([saved], { kind: "cleared", title: "Hund gelöscht", undo: vi.fn() }, "dog");
+  const second = appendFeedback(first, { kind: "cleared", title: "Eintrag gelöscht", undo: vi.fn() }, "result");
+  expect(getActiveFeedback(second)?.id).toBe("result");
+  const html = renderToStaticMarkup(
+    <FeedbackCenter feedback={getActiveFeedback(second)} onDismiss={vi.fn()} onUndo={vi.fn()} />,
+  );
+  expect(html).toContain("Rückgängig");
+  expect(removeActiveFeedback(second)).toEqual(first);
+});
