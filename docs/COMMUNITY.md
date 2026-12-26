@@ -2,7 +2,7 @@
 
 ## Aktueller Umfang
 
-Globaler Bereich „Community · Meine Vereine“ auf Startseite und in beiden Modulen sowie Verknüpfung aus der Profilverwaltung. Vereinssuche nach Namen (maximal 50 Treffer, Suche eingrenzen), Vereinsseiten, Anlegen, offene Beitritte, eigene Vereine, Austritt und chronologischer Vereinsfeed mit Seiten zu 20 Beiträgen.
+Home zeigt Beiträge aus den eigenen Vereinen in chronologischer Reihenfolge mit den neuesten zuerst. Der Feed lädt jeweils 20 Beiträge. Über Home und Profil lassen sich Vereine suchen, anlegen und öffnen. Die Namenssuche zeigt bis zu 50 Treffer. Nutzer können einem Verein direkt beitreten und ihn wieder verlassen.
 
 Mitgliedschaft gehört zum Supabase-Konto, nicht zu einem einzelnen lokalen Hundeführerprofil. Ein Konto kann mehrere Profile verwalten und mehreren Vereinen beitreten. Das Freitextfeld `HandlerProfile.club` bleibt eine Stammdatenangabe und liefert nur Suchvorschläge. Es erteilt keine Zugriffsrechte und löst keinen automatischen Beitritt aus. Eine Community-Mitgliedschaft bestätigt keine offizielle Vereinsmitgliedschaft.
 
@@ -21,17 +21,17 @@ Mitgliedschaft gehört zum Supabase-Konto, nicht zu einem einzelnen lokalen Hund
 
 Jeder Beitrag erfordert explizite Auswahl von Verein und vollständigem Ergebnis sowie Zustimmung zur Veröffentlichung. Aktuelle und künftige Gruppenmitglieder sehen ihn. Private Ergebnisänderungen und -löschungen verändern den separat veröffentlichten Stand nicht. Zum Aktualisieren Beitrag zurückziehen und erneut teilen. Nachladen erfolgt beim Öffnen, beim Gruppenwechsel und über „Aktualisieren“; kein Realtime-Abonnement. Publizierte Ergebnisse sind Selbstauskünfte, keine serverseitig geprüften offiziellen Ergebnisse.
 
-IBGH besitzt noch keine persistierte Ergebnisverwaltung und kann daher keine Ergebnisse veröffentlichen. Leistungsrichter-Sitzungen sind ebenfalls nicht teilbar.
+Die Disziplinprüfung von `dogsports_club_posts` lässt nur THS zu. Gespeicherte IBGH-Ergebnisse bleiben privat. Leistungsrichter-Sitzungen sind ebenfalls nicht teilbar.
 
 ## Direkt teilen und Benachrichtigungen
 
-„Im Verein teilen“ an vollständigen Ergebniskarten (Dashboard/Liste) und in der Desktop-Tabelle öffnet einen modalen Dialog mit Zusammenfassung und Vereinsauswahl. Bei genau einem Verein wird dieser vorausgewählt. „Jetzt teilen“ ist die explizite Veröffentlichung. „Speichern & im Verein teilen“ im letzten Erfassungsschritt speichert zuerst lokal, leert das Formular und öffnet denselben Dialog. Abbrechen oder fehlgeschlagenes Teilen verändert das gespeicherte Ergebnis nicht. Doppelte Veröffentlichungen bleiben durch den bestehenden Unique Constraint geschützt.
+„Im Verein teilen“ an vollständigen THS-Ergebniskarten (Übersicht/Liste) und in der Desktop-Tabelle öffnet einen modalen Dialog mit Zusammenfassung und Vereinsauswahl. Bei genau einem Verein wird dieser vorausgewählt. „Jetzt teilen“ ist die explizite Veröffentlichung. „Speichern & im Verein teilen“ im letzten Erfassungsschritt speichert zuerst lokal, leert das Formular und öffnet denselben Dialog. Abbrechen oder fehlgeschlagenes Teilen verändert das gespeicherte Ergebnis nicht. Doppelte Veröffentlichungen bleiben durch den bestehenden Unique Constraint geschützt.
 
 Die globale Glocke zeigt die Zahl ungelesener Meldungen sowie die letzten 50 Ereignisse. Server-Trigger erzeugen `post_created` und `member_joined`; bestehende Beiträge/Mitgliedschaften werden nicht rückwirkend gemeldet. Keine Meldungen für eigene Aktionen. RLS erlaubt Ereignisse nur aktuellen Mitgliedern und ab dem in der Mitgliedschaft gespeicherten Beitrittszeitpunkt. Ausgetretene Mitglieder verlieren den Zugriff. Zurückgezogene Beiträge entfernen ihr Ereignis über den Fremdschlüssel.
 
 `dogsports_community_events` ist für Clients nur lesbar. Die Triggerfunktion liegt in `dogsports_private`, ist SECURITY DEFINER mit leerem Suchpfad und entzogenem Ausführungsrecht für API-Rollen, prüft `auth.uid() = new.user_id` und schreibt ausschließlich das zugehörige Ereignis. Kein privilegierter API-Endpunkt. `dogsports_notification_reads` speichert einen kontogebundenen Lesecursor; RLS schützt Lesen/Schreiben vor fremden Konten. „Alle als gelesen markieren“ bestätigt nur den geladenen Stand.
 
-Aktualisierung alle 30 Sekunden bei sichtbarer App, bei Fokus/Rückkehr und nach lokalen Community-Aktionen. Offlinefehler werden im Glockendialog angezeigt. Es sind In-App-Meldungen; System-Push bei geschlossener App ist nicht implementiert. Neue Dateien: `src/data/notifications.ts`, `src/components/NotificationBell.tsx`, `src/components/ShareResultDialog.tsx`.
+Aktualisierung alle 30 Sekunden bei sichtbarer App, bei Fokus/Rückkehr und nach lokalen Community-Aktionen. Offlinefehler werden in der Benachrichtigungsansicht angezeigt. Die Meldungen erscheinen nur in der geöffneten App. Die Implementierung liegt in `src/data/notifications.ts`, `src/hooks/useNotifications.ts` und `src/components/NotificationBell.tsx`. Den Dialog zum Teilen stellt `src/components/ShareResultDialog.tsx` bereit.
 
 ## Deployment und Prüfung
 

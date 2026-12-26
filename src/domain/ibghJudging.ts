@@ -4,14 +4,10 @@ import {
   type JudgingLevelDefinition,
 } from "./judging";
 
-export type IbghLevel = "FCI-IBGH1" | "FCI-IBGH2" | "FCI-IBGH3";
+import type { IbghLevel } from "./types";
+export { IBGH_LEVELS, type IbghLevel } from "./types";
 export type Ibgh3Variant = 1 | 2 | 3 | 4 | 5;
 
-export const IBGH_LEVELS: IbghLevel[] = [
-  "FCI-IBGH1",
-  "FCI-IBGH2",
-  "FCI-IBGH3",
-];
 export const IBGH3_VARIANTS: Ibgh3Variant[] = [1, 2, 3, 4, 5];
 
 type CriterionOptions = Pick<

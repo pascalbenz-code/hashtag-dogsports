@@ -7,7 +7,10 @@ export type CompetitionType =
   | "dhv Deutsche Meisterschaft"
   | "VDH Deutsche Meisterschaft";
 
-export type CompetitionClass =
+export const IBGH_LEVELS = ["FCI-IBGH1", "FCI-IBGH2", "FCI-IBGH3"] as const;
+export type IbghLevel = (typeof IBGH_LEVELS)[number];
+export type CompetitionClass = ThsClass | IbghLevel;
+export type ThsClass =
   | "FCI-VK1"
   | "FCI-VK2"
   | "FCI-VK3"
@@ -117,6 +120,8 @@ export interface CompetitionResult {
   dog: string;
   handler: string;
   className: CompetitionClass;
+  /** Manually recorded total, independent of the digital judge. */
+  ibghPoints?: number | null;
   obedience: number | null;
   hurdles: HurdleRunInput;
   hurdlesLeash?: LeashMode;

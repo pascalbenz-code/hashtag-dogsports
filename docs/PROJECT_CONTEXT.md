@@ -1,6 +1,6 @@
 # Projektkontext #Dogsports
 
-Stand: 2026-11-16, Branch `feature/ui-ux-modernization`. Konkrete Commit- und Produktionszuordnung über die Git-/Vercel-Historie prüfen.
+Stand nach der Modulfusion, Branch `feature/ui-ux-modernization`. Konkrete Commit- und Produktionszuordnung über die Git-/Vercel-Historie prüfen.
 
 ## Ziel und Architektur
 
@@ -18,12 +18,12 @@ Technologien: React 19, TypeScript, Vite 8, Tailwind CSS 4, Radix Slot/CVA, Dexi
 
 ## Module und Navigation
 
-Nach erfolgreicher Supabase-Anmeldung zeigt die Startseite die Modulauswahl. Die fünf festen Navigationsziele heißen Home, Richter, Erstellen, Ergebnisse und Profil. Unter Ergebnisse stehen Liste und Statistik zur Wahl.
+Nach erfolgreicher Supabase-Anmeldung zeigt Home den Vereinsfeed aller eigenen Vereine. Die Sportauswahl in Richter, Erstellen, Ergebnisse und Statistik wechselt die Daten innerhalb des aktuellen Tabs. Der Kopf zeigt immer #Dogsports. Nur Benachrichtigungen, Cloud und Einstellungen haben dort einen Zurück-Pfeil. Die fünf festen Navigationsziele heißen Home, Richter, Erstellen, Ergebnisse und Profil. Unter Ergebnisse stehen Liste und Statistik zur Wahl.
 
 | Bereich | Tatsächlicher Stand |
 | --- | --- |
-| THS | Vollständig angebunden: Dashboard, Ergebnisliste/-bearbeitung, dreistufige Erfassung, Import/Export, Statistik und digitaler Leistungsrichter. Disziplinen VDH-VK1/2/3, VDH-S-VK, VDH-HL und VDH-DK. |
-| IBGH | Dashboard und digitaler Leistungsrichter für FCI-IBGH1/2/3 einschließlich IBGH3-Varianten. Ergebnisse, Neuer Eintrag und Statistik sind sichtbare Platzhalter ohne Speicherung. |
+| THS | Ergebnisübersicht, Liste und Bearbeitung, dreistufige Erfassung, Import/Export, Statistik und digitaler Leistungsrichter. Disziplinen VDH-VK1/2/3, VDH-S-VK, VDH-HL und VDH-DK. |
+| IBGH | Digitaler Leistungsrichter für FCI-IBGH1/2/3 einschließlich IBGH3-Varianten. Manuelle Erfassung der Gesamtpunkte, Entwürfe, Liste, Bearbeitung und Statistik in den gemeinsamen Ansichten. |
 | IFH | Bewusst vollständig entfernt. Keine Navigation, Domänentypen oder Speicherung. Dexie-Version 4 entfernt nur den früheren Legacy-Store. Die ungenutzte Variable `VITE_MAPTILER_KEY` ist kein implementiertes Kartenmodul. |
 | Weitere Module | Keine. VDH-S-VK, VDH-HL und VDH-DK sind THS-Disziplinen, keine eigenen Module. |
 
@@ -31,11 +31,11 @@ Globale Ansichten verwalten Hundeführer- und Hundeprofile. Ergebnisse werden ü
 
 ## Datenmodelle und Speicherung
 
-Kontogebundene Dashboard-Ausblendungen, native App-Einladung und zentral vergebene Benutzer-/Hunde-/Vereinskennungen: `docs/PERSONALIZATION_AND_IDS.md`. Die neuen lesbaren Kennungen ergänzen technische IDs; sie ersetzen keine Zuordnungen.
+`docs/PERSONALIZATION_AND_IDS.md` beschreibt die Auswahl der sichtbaren Sportarten pro Konto, die native App-Einladung und die Kennungen für Benutzer, Hunde und Vereine. Die lesbaren Kennungen ergänzen technische IDs. Bestehende Zuordnungen bleiben erhalten.
 
 Globale Community mit Vereinen, offenen Kontomitgliedschaften und explizit geteilten Ergebniszusammenfassungen: siehe `docs/COMMUNITY.md` für Architektur, Tabellen, Zugriffsrechte und Grenzen. Bestehende Profil-Vereinsangaben werden als Suchvorschläge verwendet.
 
-`CompetitionResult` enthält Veranstaltung, Disziplin, Hundeführer-/Hundreferenz, Unterordnung, Laufzeiten, Fehler, optionale Detailfehler, Leinenstatus, 1000-m-Daten, Notizen und Zeitstempel. `HandlerProfile` und `DogProfile` enthalten Stammdaten und optionale Vereins- beziehungsweise LU-Daten. Maßgeblich sind `src/domain/types.ts` und `src/domain/profiles.ts`.
+`CompetitionResult` enthält Veranstaltung, Disziplin, Hundeführer-/Hundreferenz, optionale IBGH-Gesamtpunkte, Unterordnung, Laufzeiten, Fehler, optionale Detailfehler, Leinenstatus, 1000-m-Daten, Notizen und Zeitstempel. `HandlerProfile` und `DogProfile` enthalten Stammdaten und optionale Vereins- beziehungsweise LU-Daten. Maßgeblich sind `src/domain/types.ts` und `src/domain/profiles.ts`.
 
 Dexie-Datenbank `dogsport`:
 
@@ -43,7 +43,7 @@ Dexie-Datenbank `dogsport`:
 - `syncQueue`: ausstehende Upserts/Löschmarkierungen.
 - `syncMeta`: Benutzerbindung und letzter Sync.
 
-Dexie v5 erzeugte für ältere Ergebnisse additive Profile; v6 ergänzte Cloud-Sync. CRUD und Queue-Schreiben erfolgen transaktional. Unvollständige Ergebnisse dürfen ausdrücklich als Entwurf gespeichert werden. Der aktuelle Formularstand liegt zusätzlich lokal unter `dogsport-form-draft`; der Wizard-Schritt ist je Ergebnis gespeichert.
+Dexie v5 erzeugte für ältere Ergebnisse additive Profile. Version 6 ergänzte Cloud-Sync. CRUD und Queue-Schreiben erfolgen transaktional. Unvollständige Ergebnisse dürfen ausdrücklich als Entwurf gespeichert werden. Die Prüfungsstufe ordnet jeden Eintrag einer Sportart zu. THS behält den lokalen Schlüssel `dogsport-form-draft`, IBGH verwendet `dogsport-form-draft:ibgh`. Beim Sportwechsel bleibt der angezeigte Schritt erhalten. Beim erneuten Öffnen gilt der gespeicherte Schritt des Eintrags.
 
 Supabase speichert alle drei Entitätstypen in `dogsports_records` als JSONB oder Tombstone. Primärschlüssel ist `(user_id, entity_type, record_id)`. RLS erlaubt authentifizierten Benutzern ausschließlich eigene Zeilen. Die lokale Datenbank wird dauerhaft an den ersten angemeldeten Benutzer gebunden, um Kontovermischung zu verhindern. Konflikte werden anhand der Client-Zeitstempel aufgelöst; lokale Queue-Einträge und Löschungen bleiben synchronisierbar. Migration: `supabase/migrations/20261106120000_create_dogsports_records.sql`.
 
@@ -54,10 +54,10 @@ Backups verwenden JSON-Schema-Version 3 und enthalten Ergebnisse sowie Profile. 
 THS-Wizard-Regression und wiederholbarer Selbsttest mit 20 Neuanlagen/Bearbeitungen: `docs/THS_EDITOR_REGRESSION.md`, Befehl `npm run test:browser:ths`. Schrittwechsel und Speichern besitzen getrennte Button-Identitäten, damit „Weiter“ keine native Submit-Aktion auslöst.
 
 - Auth-Gate blockiert die komplette Fachanwendung ohne gültige Sitzung.
-- Startseite: zwei gleich breite Bildkacheln für THS/IBGH, auf schmalen Ansichten übereinander. Sportmotive in `public/jump.webp` und `public/heel.webp`; bedienbare Buttons mit Modulnamen als zugänglicher Beschriftung. Kontogebundene Ausblendungen bleiben wirksam.
-- Modulkopfzeile: ausschließlich `MODUL THS` oder `MODUL IBGH`, unabhängig vom aktiven Tab. Globale Ansichten behalten ihre eigene Beschriftung; Profilverwaltung bleibt global erreichbar.
-- THS-Erfassung: Zuordnung → Prüfungsdaten → Leistungsdaten; Zwischenspeichern/Wiederaufnehmen und Wischgesten.
-- App-Wischsteuerung: Dashboard → Leistungsrichter → Neuer Eintrag → Ergebnisse → Statistik nach links; nach rechts entlang des Browser-Verlaufs. Innerhalb des THS-Formulars wechseln Gesten zunächst die drei Eingabeschritte; am ersten und letzten Schritt führen sie zum Leistungsrichter bzw. zur Ergebnisliste. Vom linken Rand geht es zurück. Herunterziehen am oberen Seitenrand löst eine Aktualisierung ohne Verlust offener Eingaben aus.
+- Home zeigt Mitgliedsbeiträge oder die Vereinssuche. Vereinsdaten benötigen eine Verbindung. Die persönliche Übersicht mit Bestleistungen liegt unter Ergebnisse → Liste.
+- JSON-Backups umfassen alle Sportarten und Profile. Der CSV-Export gilt für die gewählte Sportart.
+- In beiden Sportarten führt die Erfassung von der Zuordnung über die Prüfungsdaten zu den Leistungsdaten. Nutzer können zwischenspeichern und später fortfahren.
+- Wischen nach links führt von Home über Richter, Erstellen und Ergebnisse zur Statistik. Wischen nach rechts geht im Browser-Verlauf zurück. Innerhalb des Formulars wechseln Gesten zunächst die drei Eingabeschritte. Am ersten und letzten Schritt führen sie zum Leistungsrichter bzw. zur Ergebnisliste. Vom linken Rand geht es zurück. Herunterziehen am oberen Seitenrand löst eine Aktualisierung ohne Verlust offener Eingaben aus.
 - Ergebnisbearbeitung wird aus der Ergebnisliste geöffnet; finales Speichern leert die Maske.
 - Referenzgrafiken für Hürde, Slalom und Hindernislauf sind interaktiv überlagert; hinterlegte Fehler werden rot markiert.
 - System/Hell/Dunkel ist über CSS-Tokens umgesetzt und in `dogsports-theme` gespeichert.

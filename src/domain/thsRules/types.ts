@@ -1,10 +1,10 @@
-import type { CompetitionClass, CompetitionType, Qualification, QualificationKey } from "../types";
+import type { ThsClass, CompetitionType, Qualification, QualificationKey } from "../types";
 
 export type AgeGroup = "youngest" | "youth" | "active" | "senior";
 export type SprintThresholds = Readonly<Record<"male" | "female", Readonly<Record<AgeGroup, number>>>>;
 
 export interface QualificationCondition {
-  className: CompetitionClass;
+  className: ThsClass;
   competitionTypes: readonly CompetitionType[];
   minObedience?: number;
   minTotal: number | SprintThresholds;

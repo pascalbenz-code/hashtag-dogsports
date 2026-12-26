@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createBlankResult } from "../domain/resultForm";
 import { makeResult } from "../test/factory";
 import { mergeImport, parseBackup, serializeBackup, toCsv } from "./backup";
 
@@ -161,5 +162,27 @@ describe("backup", () => {
     expect(csv).toContain("Alex");
     expect(csv).toContain("Fiete");
     expect(csv).toContain(";");
+  });
+});
+
+describe("combined THS and IBGH backups", () => {
+  const ibgh = {
+    ...createBlankResult({ sport: "ibgh", id: "ibgh" }),
+    handlerId: "h", handler: "Alex", dogId: "d", dog: "Fiete",
+    event: "Prüfung", ibghPoints: 94.5,
+  };
+  it("round-trips both sports and incomplete IBGH drafts", () => {
+    const results = [makeResult(), ibgh, createBlankResult({ sport: "ibgh" })];
+    expect(parseBackup(serializeBackup(results)).results).toEqual(results);
+    expect(toCsv([ibgh])).toContain('"FCI-IBGH1"');
+    expect(toCsv([ibgh])).toContain('"94,50";"Vollständig"');
+  });
+  it("does not import THS runs as IBGH data", () => {
+    const mixed = { ...ibgh, hurdles: { time: 12, faults: 0 } };
+    expect(() => parseBackup(serializeBackup([mixed]))).toThrow(/Laufdaten/);
+  });
+  it("rejects malformed IBGH totals during import and cloud validation", () => {
+    const text = JSON.stringify({ app: "#Dogsports", results: [{ ...ibgh, ibghPoints: "94" }] });
+    expect(() => parseBackup(text)).toThrow(/Schema/);
   });
 });

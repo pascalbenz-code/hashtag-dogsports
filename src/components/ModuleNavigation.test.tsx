@@ -6,7 +6,7 @@ import { PRIMARY_TABS } from "../domain/appNavigation";
 describe("persistent navigation", () => {
   it.each(PRIMARY_TABS)("shows all five labels when %s is selected", active => {
     const html = renderToStaticMarkup(
-      <ModuleNavigation active={active} sportModule="ths" onNavigate={vi.fn()} />,
+      <ModuleNavigation active={active} onNavigate={vi.fn()} />,
     );
     expect(html.match(/<button /g)).toHaveLength(5);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);

@@ -1,6 +1,6 @@
 # #Dogsports
 
-Installierbare, offlinefähige Hundesport-PWA mit den Modulen THS und IBGH.
+Installierbare, offlinefähige Hundesport-PWA für THS und IBGH.
 
 Das visuelle System basiert auf dem #Dogsports-Banner in `public/dogsports-banner.webp`: Schwarz/Anthrazit (`#111212`), Weiß (`#FEFEFE`), Stahlblau (`#1776A7`), Hauptblau (`#31ABE4`), Cyan (`#59D3F9`) und kühles Neutralblau (`#A2C0CE`).
 
@@ -8,7 +8,7 @@ Das visuelle System basiert auf dem #Dogsports-Banner in `public/dogsports-banne
 
 ## Implementiert
 
-- modulares Dashboard mit THS-/IBGH-Modulübersicht und responsiver Navigation
+- Vereinsfeed auf Home, gemeinsame Navigation und Sportauswahl innerhalb der Tabs
 - CRUD für vollständige Ergebnisse und Entwürfe, eindeutige UUIDs und Zeitstempel
 - globale Hundeführer- und Hundeprofile mit Stammdaten, automatisch berechnetem Alter und geschützter Ergebniszuordnung
 - automatische Formular-Zwischenspeicherung sowie dauerhafte IndexedDB-Persistenz mit Dexie
@@ -69,7 +69,9 @@ src/
   App.tsx               App-Shell und modulare Ansichten
 ```
 
-Die Startseite trennt die Sportbereiche THS und IBGH. Nach der Modulauswahl stehen in beiden Bereichen dieselben fünf Navigationsziele bereit: Dashboard, Digitaler Leistungsrichter, Ergebnisse, Neuer Eintrag und Statistik. Der aktive Modulbereich bleibt in der Kopfzeile sichtbar. Die bestehenden THS-Funktionen bleiben unverändert; Ergebnisse, neuer Eintrag und Statistik sind im Modul IBGH zunächst klar gekennzeichnete Platzhalter ohne Datenspeicherung.
+**Home** zeigt Beiträge aus deinen Vereinen. In **Richter**, **Erstellen** und **Ergebnisse** wechselst du zwischen THS und IBGH, ohne den Tab zu verlassen. Unter **Ergebnisse** findest du die Liste, die persönliche Übersicht und die Statistik. Die Sportauswahl lässt sich in den Einstellungen anpassen.
+
+Bei FCI-IBGH1/2/3 trägst du die erreichte Gesamtpunktzahl manuell ein. Die App speichert Entwürfe getrennt nach Sportart. JSON-Backups umfassen beide Sportarten und Profile, der CSV-Export enthält die gewählte Sportart. Im Vereinsfeed können derzeit nur vollständige THS-Ergebnisse geteilt werden.
 
 Die Digitalen Leistungsrichter VDH-VK und FCI-IBGH liegen als interaktive Entwürfe mit konfigurierbaren Unteraufgaben, Detailabzügen und automatischen Wertungen vor. FCI-IBGH3 unterstützt zusätzlich fünf vorgeschriebene Übungsreihenfolgen.
 
@@ -79,7 +81,7 @@ Dexie aktualisiert bestehende Datenbanken beim ersten Start auf Version 6. Dabei
 
 Die App bleibt nach der verpflichtenden Anmeldung offline-first: Jede Änderung wird zuerst atomar in IndexedDB gespeichert und anschließend übertragen. Beim ersten Abgleich werden auch alle schon vor der Cloud-Einführung vorhandenen lokalen Daten hochgeladen. Löschungen werden als Tombstones synchronisiert. Bei konkurrierenden Änderungen gewinnt der neuere Änderungszeitpunkt; eine während des Abgleichs neu entstandene lokale Änderung wird nicht überschrieben. Eine lokale Installation wird dauerhaft an die erste verwendete Benutzer-ID gebunden, damit Daten verschiedener Konten niemals vermischt werden. Ohne aktive oder gültig wiederhergestellte Sitzung werden die Fachdatenbank und sämtliche Module nicht in die Benutzeroberfläche eingebunden.
 
-Profile werden über **Profile** in der globalen Kopfzeile verwaltet und stehen unabhängig vom geöffneten Modul zur Verfügung. Bereits in Ergebnissen verwendete Profile können bearbeitet, aber nicht versehentlich gelöscht werden. JSON-Backups ab Version 2 enthalten Ergebnisse und beide Profilarten; Version 3 ergänzt die disziplinspezifischen HL-, DK- und S-VK-Daten. Ältere Backups werden beim Import automatisch in die aktuelle Struktur überführt.
+Im Tab **Profil** werden Hunde und Hundeführer für beide Sportarten verwaltet. Bereits in Ergebnissen verwendete Profile können bearbeitet, aber nicht versehentlich gelöscht werden. JSON-Backups ab Version 2 enthalten Ergebnisse und beide Profilarten. Version 3 ergänzt die disziplinspezifischen HL-, DK- und S-VK-Daten. Ältere Backups werden beim Import automatisch in die aktuelle Struktur überführt.
 
 ## Lokal starten und prüfen
 

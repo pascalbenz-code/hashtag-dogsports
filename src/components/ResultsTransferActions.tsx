@@ -23,7 +23,7 @@ export function ResultsTransferActions({
       <div className="results-transfer-copy">
         <h3 id={titleId}>Datenverwaltung</h3>
         <p className="mt-1 text-xs text-muted">
-          Sicherung, Tabellenexport und Wiederherstellung
+          JSON sichert beide Sportarten und Profile. CSV enthält die gewählte Sportart.
         </p>
       </div>
       <div

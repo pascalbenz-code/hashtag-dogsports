@@ -211,32 +211,6 @@ h3 { font-size: 1.125rem; }
   animation: view-enter-lateral var(--motion-base) var(--ease-sport);
 }
 
-.start-page {
-  display: grid;
-  gap: 1.5rem;
-  padding-block: 0.25rem 1rem;
-}
-.home-hero {
-  display: grid;
-  place-items: center;
-  padding: clamp(0.5rem, 2vw, 1.25rem);
-  text-align: center;
-}
-.home-hero .hero-banner {
-  max-width: 780px;
-}
-.home-claim {
-  margin: 0.25rem 1rem 1rem;
-  color: var(--text-soft);
-  font-size: clamp(1rem, 2.6vw, 1.35rem);
-  font-style: italic;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-}
-.home-intro {
-  max-width: 700px;
-}
-
 .header-settings-button {
   display: inline-flex;
   min-width: 42px !important;
@@ -571,30 +545,6 @@ html[data-navigation-direction="lateral"]::view-transition-new(app-view) {
   font-size: 1.3rem;
   letter-spacing: -0.04em;
 }
-.crumb {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: .8125rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.72;
-}
-.module-chip {
-  display: inline-flex;
-  min-width: 48px;
-  min-height: 32px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #59d3f966;
-  border-radius: 999px;
-  background: #59d3f91f;
-  color: #59d3f9;
-  font-size: .8125rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-}
 .header-profile-button {
   display: inline-flex;
   flex: 0 0 auto;
@@ -745,72 +695,6 @@ html[data-navigation-direction="lateral"]::view-transition-new(app-view) {
   font-weight: 680;
   letter-spacing: 0.1em;
 }
-.module-selection {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-.module-choice {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text);
-  text-align: left;
-  transition: transform var(--motion-fast) ease;
-}
-.module-choice:hover { transform: translateY(-2px); }
-.module-choice > img {
-  width: 100%;
-  aspect-ratio: 1.5;
-  object-fit: cover;
-  object-position: center 21%;
-}
-.module-choice img[src$="heel.webp"] { object-position: center 7%; }
-.module-choice-caption {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: .5rem;
-  width: 100%;
-  padding: 1.25rem;
-}
-.module-choice-caption strong {
-  display: block;
-  font-size: 1.25rem;
-  letter-spacing: -.03em;
-}
-.module-choice-caption small { color: var(--text-muted); font-size: .875rem; }
-.module-choice-caption svg { flex: none; width: 20px; color: var(--primary); }
-.module-choice-icon {
-  display: grid;
-  width: 52px;
-  height: 52px;
-  flex: none;
-  place-items: center;
-  border-radius: 16px;
-  background: linear-gradient(145deg, #1776a7, #59d3f9);
-  color: #fff;
-}
-.module-choice-icon svg {
-  width: 25px;
-}
-.module-dashboard-hero {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-.module-placeholder {
-  display: flex;
-  min-height: 360px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  text-align: center;
-}
-
 .control {
   width: 100%;
   padding: 0.65rem 0.75rem;
@@ -1691,8 +1575,7 @@ html[data-theme="dark"] {
 
 @media (hover: none) {
   .app-button:hover:not(:disabled),
-  .theme-option:hover,
-  .module-choice:hover {
+  .theme-option:hover {
     transform: none;
   }
 }
@@ -1704,7 +1587,6 @@ html[data-theme="dark"] {
 .brand { color: var(--text); font-weight: 760; }
 .sport-gallery .brand { color: #fefefe; }
 .sport-gallery .brand b { color: #59d3f9; }
-.crumb { color: var(--text-muted); opacity: 1; text-transform: none; letter-spacing: 0; }
 .app-header .header-back-button,
 .app-header .header-actions button[class*="header-"] {
   min-height: 44px;
@@ -1747,7 +1629,6 @@ html[data-theme="dark"] {
 }
 .performance-chart dd { color: var(--text); font-weight: 600; }
 @media (max-width: 540px) {
-  .module-selection { grid-template-columns: minmax(0, 1fr); }
   .result-row { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .75rem; }
   .result-row > .badge { grid-column: 2; justify-self: start; }
 }

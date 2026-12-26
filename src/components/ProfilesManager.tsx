@@ -84,12 +84,11 @@ export function ProfilesManager({
   return (
     <section className="space-y-4">
       <div>
-        <p className="eyebrow text-teal">GLOBAL · ALLE MODULE</p>
         <h2>Hundeführer & Hunde</h2>
         <p className="text-sm text-muted">Deine User-ID: {userCode ?? 'Nach Cloud-Verbindung verfügbar'}</p>
         {identifierError ? <p role="alert">{identifierError}</p> : null}
         <p className="mt-2 text-sm text-muted">
-          Profile stehen im THS- und IBGH-Modul gemeinsam zur Verfügung.
+          Du kannst dieselben Profile für THS und IBGH verwenden.
         </p>
       </div>
       <div className="profile-tabs" role="tablist" aria-label="Profilart">
@@ -117,7 +116,7 @@ export function ProfilesManager({
                   notify({
                     kind: "profile-handler",
                     title: "Hundeführer angelegt",
-                    message: `${value.name} steht jetzt in allen Modulen zur Verfügung.`,
+                    message: `${value.name} ist jetzt für beide Sportarten verfügbar.`,
                   });
               } catch (error) {
                 setMessage(error instanceof Error ? error.message : "Speichern fehlgeschlagen.");
@@ -155,7 +154,7 @@ export function ProfilesManager({
                 notify({
                   kind: "profile-dog",
                   title: "Hund angelegt",
-                  message: `${value.callName} steht jetzt in allen Modulen zur Verfügung.`,
+                  message: `${value.callName} ist jetzt für beide Sportarten verfügbar.`,
                 });
             } catch (error) {
               setMessage(error instanceof Error ? error.message : "Speichern fehlgeschlagen.");

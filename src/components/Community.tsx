@@ -1,6 +1,6 @@
 import { useFeedback } from "./feedbackContext";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronRight, Building2, LogOut, Newspaper, Search, UsersRound } from "lucide-react";
+import { ArrowLeft, ChevronRight, Building2, LogOut, RefreshCw, Search, UsersRound } from "lucide-react";
 import { Button } from "./ui/button";
 import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 import { Card } from "./ui/card";
@@ -8,7 +8,7 @@ import { InviteFriendsButton } from './InviteFriendsButton';
 import * as api from "../data/community";
 import type { Club, ClubPost } from "../domain/community";
 import { calculateScore } from "../domain/scoring";
-import { CLASS_LABELS, isTimeResult } from "../domain/disciplines";
+import { CLASS_LABELS, isIbgh, isTimeResult } from "../domain/disciplines";
 import type { CompetitionResult } from "../domain/types";
 
 const date = (value: string) =>
@@ -20,21 +20,24 @@ export function Community({
   results,
   refreshVersion,
   suggestedClubs,
+  discoverClubs = false,
 }: {
   refreshVersion: number;
   userId: string;
   results: CompetitionResult[];
   suggestedClubs: string[];
+  discoverClubs?: boolean;
 }) {
   const { notify } = useFeedback();
   const [pending, setPending] = useState<string | null>(null);
-  const [tab, setTab] = useState<"feed" | "clubs">("feed");
+  const [tab, setTab] = useState<"feed" | "clubs">(discoverClubs ? "clubs" : "feed");
   const [clubs, setClubs] = useState<Club[]>([]);
   const [found, setFound] = useState<Club[]>([]);
   const [posts, setPosts] = useState<ClubPost[]>([]);
   const [selected, setSelected] = useState<Club | null>(null);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadedFeed, setLoadedFeed] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -49,7 +52,7 @@ export function Community({
   const complete = useMemo(
     () =>
       results
-        .filter((r) => calculateScore(r).complete)
+        .filter((r) => !isIbgh(r.className) && calculateScore(r).complete)
         .sort((a, b) => b.date.localeCompare(a.date)),
     [results],
   );
@@ -69,7 +72,10 @@ export function Community({
       .myMemberships(userId)
       .then((m) => api.myClubs(m.map((v) => v.club_id)))
       .then((data) => {
-        if (active) setClubs(data);
+        if (active) {
+          setClubs(data);
+          setError("");
+        }
       })
       .catch(() => {
         if (active) setError("Community nicht erreichbar. Bitte erneut laden.");
@@ -95,13 +101,15 @@ export function Community({
       .catch(() => {
         if (active)
           setError("Feed konnte nicht geladen werden. Bitte erneut laden.");
-      });
+      })
+      .finally(() => { if (active) setLoadedFeed(feedKey); });
     return () => {
       active = false;
     };
   }, [feedKey, refreshVersion]);
   useEffect(() => {
     let active = true;
+    if (tab !== "clubs") return;
     const timer = window.setTimeout(() => {
       api
         .searchClubs(search)
@@ -116,7 +124,7 @@ export function Community({
       window.clearTimeout(timer);
       active = false;
     };
-  }, [search, refreshVersion]);
+  }, [tab, search, refreshVersion]);
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -156,65 +164,50 @@ export function Community({
       },
     });
   }
-  async function reloadFeed() {
-    const data = await api.loadFeed(ids);
+  async function reloadFeed(clubIds = ids) {
+    const data = await api.loadFeed(clubIds);
     setPosts(data);
     setMore(data.length === 20);
   }
   return (
-    <section className="space-y-4" data-no-app-swipe>
-      <div>
-        <p className="eyebrow text-teal">GEMEINSAM IM HUNDESPORT</p>
-        <h1>Community</h1>
-        <p className="text-muted mt-2">Deine Vereine. Eure Erfolge.</p>
-      </div>
-      <InviteFriendsButton />
-      <nav className="flex flex-wrap gap-2" aria-label="Community">
-        <div className="community-tabs">
-          <button
-            type="button"
-            className={tab === "feed" ? "active" : ""}
-            aria-pressed={tab === "feed"}
-            onClick={() => {
-              setTab("feed");
-              setSelected(null);
-            }}
+    <section className="space-y-4" data-no-app-swipe={tab === "clubs" || selected ? true : undefined}>
+      <div className="dashboard-heading">
+        <h1>{tab === "feed" ? "Vereinsfeed" : "Vereine entdecken"}</h1>
+        <div className="flex items-center gap-2">
+          {tab === "clubs" ? (
+            <Button variant="secondary" data-screen-back onClick={() => setTab("feed")}>
+              <ArrowLeft size={18} /> Zum Vereinsfeed
+            </Button>
+          ) : !selected && clubs.length > 0 && (
+            <Button variant="secondary" onClick={() => setTab("clubs")}>
+              <Search size={18} /> Vereine entdecken
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label="Aktualisieren"
+            title="Aktualisieren"
+            disabled={busy || pending !== null}
+            onClick={() =>
+              void run(async () => {
+                const own = await refresh();
+                if (tab === "clubs") setFound(await api.searchClubs(search));
+                else if (!selected) await reloadFeed(own.map(c => c.id));
+                else if (own.some(c => c.id === selected.id)) await reloadFeed([selected.id]);
+                setMessage("Aktualisiert.");
+              })
+            }
           >
-            <Newspaper size={18} aria-hidden="true" /> Vereinsfeed
-          </button>
-          <button
-            type="button"
-            className={tab === "clubs" ? "active" : ""}
-            aria-pressed={tab === "clubs"}
-            onClick={() => {
-              setTab("clubs");
-              setSelected(null);
-            }}
-          >
-            <Search size={18} aria-hidden="true" /> Vereine entdecken
-          </button>
+            <RefreshCw className={busy ? "animate-spin" : ""} size={18} aria-hidden="true" />
+          </Button>
         </div>
-        <Button
-          variant="ghost"
-          disabled={busy || pending !== null}
-          onClick={() =>
-            void run(async () => {
-              await refresh();
-              setFound(await api.searchClubs(search));
-              await reloadFeed();
-              setMessage("Community aktualisiert.");
-            })
-          }
-        >
-          {busy ? "Wird bearbeitet …" : "Aktualisieren"}
-        </Button>
-      </nav>
+      </div>
       {error ? (
         <Card role="alert">
           <p>{error}</p>
           <p className="text-sm text-muted">
-            Bestehende Leistungsdaten sind weiterhin in deinen Modulen
-            verfügbar.
+            Deine gespeicherten Leistungen findest du weiterhin unter „Ergebnisse“.
           </p>
         </Card>
       ) : null}
@@ -396,13 +389,92 @@ export function Community({
           </Card>
         </>
       ) : null}
-      {tab === "feed" ? (
-        <>
-          {!selected ? (
-            <Card className="space-y-3">
-              <h2>Meine Vereine</h2>
-              {clubs.length ? (
-                clubs.map((c) => (
+      {tab === "feed" && !loading && !error && !selected && !clubs.length && (
+        <Card className="feed-welcome">
+          <img src={`${import.meta.env.BASE_URL}jump.webp`} alt="" />
+          <div>
+            <h2>Finde deinen Verein</h2>
+            <p className="text-muted">Tritt einem Verein bei, um die Ergebnisse anderer Mitglieder zu sehen und eigene Erfolge zu teilen.</p>
+            <Button onClick={() => setTab("clubs")}><Search size={18} /> Verein finden</Button>
+            <InviteFriendsButton />
+          </div>
+        </Card>
+      )}
+      {tab === "feed" && clubs.length > 0 && (!selected || member) && (
+        <div className="feed-layout">
+          <div className="space-y-4 min-w-0">
+            <h2 className="sr-only">Neuigkeiten aus deinen Vereinen</h2>
+            {loadedFeed !== feedKey ? <p role="status">Beiträge werden geladen …</p> : !visiblePosts.length ? (
+              !error && <Card>
+                <h3>Noch keine Beiträge</h3>
+                <p className="mt-2 text-muted">Sobald ein Mitglied ein Ergebnis teilt, erscheint es hier.</p>
+              </Card>
+            ) : (
+              visiblePosts.map((p) => (
+                <Card key={p.id} className="feed-post min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-teal">
+                      {clubs.find((c) => c.id === p.club_id)?.name}
+                    </p>
+                    <time className="text-xs text-muted" dateTime={p.created_at}>{date(p.created_at)}</time>
+                  </div>
+                  <h3>{p.author_name} mit {p.dog_name}</h3>
+                  {p.caption && <p className="whitespace-pre-wrap">{p.caption}</p>}
+                  <div className="glass-inset p-4">
+                    <p>
+                      {CLASS_LABELS[p.discipline]} · {p.event_name}
+                    </p>
+                    <p className="text-2xl font-black">
+                      {Number(p.total).toLocaleString("de-DE", {
+                        maximumFractionDigits: 2,
+                      })}{" "}
+                      {isTimeResult(p.discipline) ? "Sekunden" : "Punkte"}
+                    </p>
+                    <p className="text-sm">
+                      Ergebnis vom {date(p.result_date)}
+                    </p>
+                  </div>
+                  <p className="flex items-center gap-2 text-xs text-muted">
+                    <UsersRound size={16} aria-hidden="true" /> Nur für Vereinsmitglieder sichtbar
+                  </p>
+                  {p.user_id === userId ? (
+                    <HoldToConfirmButton
+                      label="Beitrag zurückziehen"
+                      disabled={busy || pending !== null}
+                      onConfirm={() => deferRemoval(p.id, "Beitrag ausgeblendet", async () => {
+                        await api.withdrawPost(p.id, userId);
+                        setPosts(current => current.filter(post => post.id !== p.id));
+                        setMessage("Beitrag zurückgezogen.");
+                      })}
+                    />
+                  ) : null}
+                </Card>
+              ))
+            )}
+            {more && visiblePosts.length ? (
+              <Button
+                disabled={busy || pending !== null}
+                variant="secondary"
+                onClick={() =>
+                  void run(async () => {
+                    const next = await api.loadFeed(ids, visiblePosts.length);
+                    setPosts((old) => [
+                      ...old,
+                      ...next.filter((n) => !old.some((p) => p.id === n.id)),
+                    ]);
+                    setMore(next.length === 20);
+                  })
+                }
+              >
+                Weitere Beiträge laden
+              </Button>
+            ) : null}
+          </div>
+          <aside className="space-y-4 min-w-0">
+            {!selected && (
+              <Card className="space-y-3">
+                <h2>Meine Vereine</h2>
+                {clubs.map((c) => (
                   <button
                     key={c.id}
                     className="community-club"
@@ -416,19 +488,9 @@ export function Community({
                     </span>
                     <ChevronRight aria-hidden="true" />
                   </button>
-                ))
-              ) : (
-                <>
-                  <p>
-                    Finde deinen Verein und tausche Erfolge mit anderen
-                    Mitgliedern aus.
-                  </p>
-                  <Button onClick={() => setTab("clubs")}>Verein finden</Button>
-                </>
-              )}
-            </Card>
-          ) : null}
-          {clubs.length && (!selected || member) ? (
+                ))}
+              </Card>
+            )}
             <Card>
               <details>
                 <summary className="cursor-pointer font-bold">
@@ -496,8 +558,7 @@ export function Community({
                   </label>
                   {!complete.length ? (
                     <p>
-                      Erfasse zuerst ein vollständiges THS-Ergebnis.
-                      IBGH-Ergebnisse werden bislang nicht gespeichert.
+                      Im Vereinsfeed kannst du vollständige THS-Ergebnisse teilen.
                     </p>
                   ) : null}
                   {chosen ? (
@@ -539,86 +600,10 @@ export function Community({
                 </form>
               </details>
             </Card>
-          ) : null}
-          {!selected || member ? (
-            <div className="space-y-4">
-              <h2>
-                {selected ? "Vereinsfeed" : "Neuigkeiten aus deinen Vereinen"}
-              </h2>
-              {!visiblePosts.length ? (
-                <Card>
-                  {clubs.length
-                    ? "Noch keine Beiträge. Teile ein vollständiges Ergebnis über „Ergebnis im Verein teilen“."
-                    : "Tritt einem Verein bei, um hier Beiträge von Mitgliedern zu sehen."}
-                </Card>
-              ) : (
-                visiblePosts.map((p) => (
-                  <Card key={p.id} className="space-y-3 min-w-0 break-words">
-                    <p className="eyebrow text-teal">
-                      {clubs.find((c) => c.id === p.club_id)?.name}
-                    </p>
-                    <h3>
-                      {p.author_name} mit {p.dog_name}
-                    </h3>
-                    <p className="text-sm text-muted">
-                      Geteilt am {date(p.created_at)} · Nur Vereinsmitglieder
-                    </p>
-                    <div className="glass-inset p-4">
-                      <p>
-                        {CLASS_LABELS[p.discipline]} · {p.event_name}
-                      </p>
-                      <p className="text-2xl font-black">
-                        {Number(p.total).toLocaleString("de-DE", {
-                          maximumFractionDigits: 2,
-                        })}{" "}
-                        {isTimeResult(p.discipline) ? "Sekunden" : "Punkte"}
-                      </p>
-                      <p className="text-sm">
-                        Ergebnis vom {date(p.result_date)}
-                      </p>
-                    </div>
-                    {p.caption ? (
-                      <p className="whitespace-pre-wrap">{p.caption}</p>
-                    ) : null}
-                    <p className="text-xs text-muted">
-                      Vom Mitglied geteilte Ergebniszusammenfassung.
-                    </p>
-                    {p.user_id === userId ? (
-                      <HoldToConfirmButton
-                        label="Beitrag zurückziehen"
-                        disabled={busy || pending !== null}
-                        onConfirm={() => deferRemoval(p.id, "Beitrag ausgeblendet", async () => {
-                          await api.withdrawPost(p.id, userId);
-                          setPosts(current => current.filter(post => post.id !== p.id));
-                          setMessage("Beitrag zurückgezogen.");
-                        })}
-                      />
-                    ) : null}
-                  </Card>
-                ))
-              )}
-              {more && visiblePosts.length ? (
-                <Button
-                  disabled={busy || pending !== null}
-                  variant="secondary"
-                  onClick={() =>
-                    void run(async () => {
-                      const next = await api.loadFeed(ids, visiblePosts.length);
-                      setPosts((old) => [
-                        ...old,
-                        ...next.filter((n) => !old.some((p) => p.id === n.id)),
-                      ]);
-                      setMore(next.length === 20);
-                    })
-                  }
-                >
-                  Weitere Beiträge laden
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </>
-      ) : null}
+            <InviteFriendsButton />
+          </aside>
+        </div>
+      )}
     </section>
   );
 }

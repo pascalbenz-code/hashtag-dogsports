@@ -1,12 +1,12 @@
 # Entwicklungsstand
 
-Stand: 2026-11-16, Branch `feature/ui-ux-modernization`. Die konkrete Produktionszuordnung ist in Git- und Vercel-Deployment-Historie zu prüfen. Der Branch ist noch nicht als Merge nach `main` dokumentiert.
+Stand nach der Modulfusion, Branch `feature/ui-ux-modernization`. Die konkrete Produktionszuordnung ist in Git- und Vercel-Deployment-Historie zu prüfen. Der Branch ist noch nicht als Merge nach `main` dokumentiert.
 
 ## Implementiert
 
 - Anmeldungspflicht über Supabase mit E-Mail/Passwort, Registrierung, Passwort-Reset/-Änderung und vollständigem Auth-Gate.
 - Offline-First-Dexie-Speicherung plus benutzergebundener Supabase-Sync, RLS, Tombstones, Konfliktauflösung und sichtbarer Sync-Status.
-- Globale Hundeführer- und Hundeprofile; Zuordnung jedes THS-Ergebnisses; referenzierte Profile sind vor Löschung geschützt.
+- THS und IBGH nutzen gemeinsame Hundeführer- und Hundeprofile. In Ergebnissen verwendete Profile sind vor Löschung geschützt.
 - THS-Erfassung und Bearbeitung für VDH-VK1/2/3, VDH-S-VK, VDH-HL und VDH-DK einschließlich Entwürfen, dreistufigem Wizard, Leinen-/1000-m-Sonderdaten, Gesamtpunkten und Qualifikationen.
 - Optionale Detailfehler für Hürde, Slalom und Hindernis mit exakten Referenzgrafiken, interaktiven Treffern, Rotmarkierung und Summenabgleich.
 - JSON-Backup/Restore, Legacy-Migration und CSV-Export.
@@ -16,9 +16,13 @@ Stand: 2026-11-16, Branch `feature/ui-ux-modernization`. Die konkrete Produktion
 - PWA-Installation/Offline-Assets, responsive mobile UI, System-/Hell-/Dunkel-Theme, Feedback-Center, Zurücknavigation und „Eingaben löschen“.
 - Richtungsabhängige CSS-Seitenübergänge, Browser-Zurück und begrenzte horizontale Wischsteuerung ohne Editor-/Diagramm-/Tabellenkonflikte.
 - Einheitliche Leistungsrichteranzeige: Fehlerwerte als `FP`, erreichte Werte und Abzüge als `Punkte`, deutsche Dezimaldarstellung ohne unnötige Nachkommastellen.
-- CI mit Node 22, Test, Lint und Build.
+- CI mit Node 24, Abhängigkeitsprüfung, Tests, Lint und Build.
+- Gemeinsame Oberfläche für THS und IBGH mit Vereinsfeed auf Home und Sportauswahl innerhalb der Fachansichten. Persönliche Übersicht und Bestleistungen sind unter Ergebnisse abrufbar.
+- FCI-IBGH1/2/3 mit manueller Punktzahl im gemeinsamen Ergebnisformular, separaten Entwürfen, Speicherung, Bearbeitung, Backup und Statistik pro Stufe.
 
 ## Letzte relevante Änderungen
+
+Die Modulfusion ersetzt die früheren Modulkacheln durch eine Sportauswahl im aktuellen Tab. Die Kopfzeile zeigt #Dogsports und nur für Benachrichtigungen, Cloud und Einstellungen einen Zurück-Pfeil. Die Prüfung umfasst 401 Tests in 47 Dateien, Lint, Produktionsbuild und beide Chromium-Tests mit simulierten Cloud-Daten. Der Test für den Editor prüft zusätzlich zu den 20 THS-Neuanlagen und Änderungen den Sportwechsel im Formular, getrennte Entwürfe und die IBGH-Statistik nach dem Speichern.
 
 2026-11-16: Modulauswahl verwendet die beiden unveränderten PNG-Originalgrafiken aus dem bereitgestellten Archiv als nebeneinander liegende THS-/IBGH-Buttons. Kopfzeilen innerhalb der Module zeigen nur den Modulnamen; die bisherigen zusätzlichen Tabtitel entfallen. Beide Bilder sind im PWA-Precache enthalten. Keine Datenmigration oder fachliche Änderung. Browser-Harnesses verwenden zugängliche Buttonnamen statt des früheren Kacheltexts; der Security-Harness prüft zusätzlich Bildladen, Seitenverhältnis und Anordnung bei 320/390/640/1280 Pixeln sowie die Kopfzeilen aller fünf Tabs beider Module. Geprüft: 373 Tests in 45 Testdateien, Lint, Produktions-Build und vollständiger Security-Browser-Harness erfolgreich; keine CSP-/Laufzeitfehler im erfolgreichen Durchlauf. Mobile/Desktop- und Hell-/Dunkel-Ansichten visuell geprüft. Ein einmaliger Timeout beim Antippen einer Ergebniskarte nach Rückwärtswischen trat im ersten Browserdurchlauf auf; im erneuten vollständigen Durchlauf war er nicht reproduzierbar, die Wischlogik wurde nicht geändert.
 
@@ -60,7 +64,7 @@ Die aktuelle Prüfung nach Integration des Security-Audits umfasst 38 Testdateie
 
 Keine reproduzierbaren Laufzeitfehler sind für den dokumentierten Stand bekannt. Folgende funktionale Grenzen sind verifiziert:
 
-- IBGH-Ergebnisse, Neuer Eintrag und Statistik sind Platzhalter; nur Dashboard und Leistungsrichter funktionieren.
+- Die Datenbank erlaubt Vereinsbeiträge zu THS-Ergebnissen. IBGH-Einträge bleiben privat.
 - Leistungsrichter-Sitzungen werden weder gespeichert noch Profilen/Ergebnissen zugeordnet und stellen kein offizielles Prüfungsergebnis dar.
 - IFH wurde absichtlich vollständig entfernt. `VITE_MAPTILER_KEY` in `.env.example` ist ungenutzt.
 - Apple-Anmeldung ist nicht implementiert.
@@ -75,7 +79,7 @@ Priorisiert, aber nicht automatisch autorisiert:
 
 1. Aktuellen Branch prüfen und bewusst nach `main` mergen; Produktion danach erneut testen.
 2. Fachliche Primärdokumente versionieren oder extern eindeutig referenzieren und Regel-Metadaten ergänzen.
-3. IBGH-Produktentscheidung treffen: Ergebnisdatenmodell, Speicherung, Erfassung und Statistik implementieren oder Platzhalter entfernen.
+3. Bei Bedarf die Freigabe von IBGH-Ergebnissen im Vereinsfeed klären.
 4. Leistungsrichter-Persistenz und Übernahme in Ergebnisse nur nach geklärtem fachlichem Status entwerfen.
 5. `App.tsx` schrittweise in Screens/Feature-Module zerlegen; Navigation und Berechnungen unverändert lassen.
 6. Veraltete README-Aussagen mit dieser Dokumentation abgleichen.

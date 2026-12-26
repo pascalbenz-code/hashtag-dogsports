@@ -64,7 +64,7 @@ body::before {
   pointer-events: none;
   background: var(--glass-canvas);
 }
-.app-card, .module-choice, .results-table, .access-content {
+.app-card, .results-table, .access-content {
   border: 1px solid var(--glass-highlight);
   border-radius: var(--radius-panel);
   background: var(--glass-fill);
@@ -147,7 +147,7 @@ dialog[open] { animation: dialog-enter var(--motion-base) var(--ease-sport); }
 .community-club:hover { background: var(--primary-soft); color: var(--pill-ink); }
 .app-header .header-actions button.active, .theme-option.active, .judge-rule-toggle.active,
 .hurdle-independent.selected:not(.has-fault), .judge-info-button[aria-expanded=true],
-.module-choice-caption > svg, .result-row .result-score {
+.result-row .result-score {
   color: var(--pill-ink);
   border-color: transparent;
   background: var(--pill-fill);
@@ -368,27 +368,50 @@ label:not(.judge-rule-toggle) > input[type="checkbox"] { width: 1.125rem; height
 
 .header-brand-button b { color: var(--primary); }
 .header-brand-button .brand { line-height: 1.15; }
-.header-brand-button .crumb { margin-top: .2rem; }
-.header-brand-button:has(.crumb) { text-overflow: ellipsis; }
 .header-brand-button .brand:only-child { font-size: clamp(.9375rem, 2vw, 1.125rem); }
 .app-header .header-actions button[class*="header-"] { font-weight: 630; }
-.module-choice {
-  padding: .5rem;
-  border-radius: 1.875rem;
+.sport-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
 }
-.module-choice > img { border-radius: 1.375rem; }
-.module-choice-caption { padding: .95rem .875rem .625rem; }
-.module-choice-caption strong { font-size: clamp(1.125rem, 2.4vw, 1.5rem); }
-.module-choice-caption small { font-size: .8125rem; font-weight: 600; }
-.module-choice-caption > svg {
-  width: 44px;
-  height: 44px;
-  padding: .65rem;
-  border-radius: 50%;
-  transition: transform var(--motion-base) var(--ease-sport);
+.sport-toolbar .community-tabs { flex: 1 1 16rem; max-width: 22rem; }
+.sport-switch:has(> button:only-child) { --columns: 1; }
+.result-overview > * + * { margin-top: 1rem; }
+.result-overview > summary { padding-block: .625rem; color: var(--pill-ink); }
+.feed-layout, .feed-welcome {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .module-choice:hover .module-choice-caption svg { transform: translateX(3px); }
+.feed-welcome > img {
+  width: 100%;
+  aspect-ratio: 1.45;
+  object-fit: cover;
+  object-position: center 18%;
+  border-radius: var(--radius-inset);
+}
+.feed-welcome > div {
+  display: grid;
+  gap: 1rem;
+  align-self: center;
+  justify-items: start;
+}
+.feed-welcome > div > div { width: 100%; }
+.feed-welcome > div > p { line-height: 1.55; }
+.feed-post { display: flex; flex-direction: column; gap: .875rem; }
+.feed-post time { white-space: nowrap; }
+.feed-post .glass-inset { display: grid; gap: .25rem; }
+@media (min-width: 48rem) {
+  .feed-layout { grid-template-columns: minmax(0, 1.65fr) minmax(19rem, 1fr); }
+  .feed-welcome { grid-template-columns: 1fr 1fr; gap: clamp(2rem, 4vw, 4rem); }
+  .feed-welcome > img { aspect-ratio: 1.3; }
+  .feed-welcome > div { max-width: 24rem; }
+}
+@media (max-width: 36rem) {
+  .sport-toolbar .community-tabs { max-width: none; }
+  .feed-welcome button { width: 100%; }
 }
 .mini-metric { padding: 1rem; }
 .mini-metric .label { color: var(--text-muted); }
@@ -409,12 +432,9 @@ label:not(.judge-rule-toggle) > input[type="checkbox"] { width: 1.125rem; height
   .theme-option { min-height: 56px; padding: .625rem 1rem; }
 }
 @media (max-width: 24rem) {
-  .header-brand-button .crumb { display: none; }
   .header-brand-button .brand { font-size: .9375rem; }
   .app-header .header-brand-button { overflow: visible; }
   .header-brand-button .brand:only-child { font-size: .875rem; }
-  .module-choice-caption { padding-inline: .5rem; }
-  .module-choice-caption > span { min-width: 0; overflow-wrap: anywhere; }
   .app-card:not(.judge-exercise, .dashboard-metric) { padding: 1rem; }
 }
 @media (max-width: 22rem) {
@@ -501,7 +521,7 @@ button[aria-busy=true] { cursor: progress; }
   .with-undo .undo-action { grid-column: 1 / -1; justify-content: center; }
 }
 @media (max-width: 70.99rem) {
-  .app-shell:has(.result-entry-navigation) ~ .feedback-viewport {
+  .app-shell:has(.app-swipe-surface:not([hidden]) .result-entry-navigation) ~ .feedback-viewport {
     bottom: auto;
     top: calc(4.875rem + env(safe-area-inset-top));
   }

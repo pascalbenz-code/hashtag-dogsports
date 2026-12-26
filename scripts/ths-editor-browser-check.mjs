@@ -53,7 +53,7 @@ try {
     errors.push('Unexpected native dialog: '+dialog.message());
     return dialog.dismiss();
   });
-  await page.goto(origin);await page.getByRole('button',{name:'THS',exact:true}).click();
+  await page.goto(origin);
   await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
   await page.locator('input[type=file]').setInputFiles({name:'synthetic-examples.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'#Dogsports',version:3,handlers:[handler,femaleHandler],dogs:[dog],results:reportedExamples}))});
   await page.getByRole('dialog',{name:'Import abgeschlossen'}).getByRole('button',{name:'Fertig'}).click();
@@ -228,7 +228,7 @@ try {
     console.log('EDITED',index+1,saved.className,editedTotal,test.editedQualis.join(',')||'none');
   }
   const finalRecords=await readResults();
-  await page.reload();await page.getByRole('button',{name:'THS',exact:true}).click();
+  await page.reload();
   await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
   await page.getByText('22 Datensätze',{exact:true}).waitFor();
   assert.deepEqual(await readResults(),finalRecords,'Saved edits must survive reload');
@@ -244,6 +244,58 @@ try {
     await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
   }
   console.log('THS_EDITOR_MATRIX_OK: 20 created, 20 edited, retained after reload; 2 reported examples; desktop keyboard navigation');
+  // Same wizard and filters, independent records. Switch on a populated step
+  // so an accidental THS/IBGH conversion is observable in both directions.
+  const button = name => page.getByRole('button',{name,exact:true});
+  await button('Erstellen').click();
+  await button('Schritt 2 von 3: Prüfungsdaten').click();
+  const eventInput=page.getByLabel('Turnier / Verein',{exact:true});
+  await eventInput.fill('Lokaler THS-Entwurf');
+  await button('IBGH').click();
+  assert.equal(await eventInput.inputValue(),'');
+  assert.equal(await page.getByLabel(/^Prüfungsstufe/).inputValue(),'FCI-IBGH1');
+  await page.getByLabel(/^Prüfungsstufe/).selectOption('FCI-IBGH3');
+  await eventInput.fill('Begleithundeprüfung');
+  await button('THS').click();
+  assert.equal(await eventInput.inputValue(),'Lokaler THS-Entwurf');
+  await button('IBGH').click();
+  assert.equal(await eventInput.inputValue(),'Begleithundeprüfung');
+  await button('Schritt 1 von 3: Zuordnung').click();
+  await page.getByRole('combobox',{name:/^Hundeführer/}).selectOption(handler.id);
+  await page.getByRole('combobox',{name:/^Hund(?!eführer)/}).selectOption(dog.id);
+  await button('Schritt 3 von 3: Leistungsdaten').click();
+  assert(await button('Ergebnis speichern').isDisabled());
+  await page.getByLabel(/^Gesamtpunkte ·/).fill('94,5');
+  await assertEvaluation(94.5,[]);
+  await button('Einstellungen').click();
+  await page.locator('.header-back-button').click();
+  await assertEvaluation(94.5,[]);
+  await button('Ergebnis speichern').click();
+  await page.getByRole('heading',{name:'Schritt 1: Zuordnung',exact:true}).waitFor();
+  await dismissFeedback();
+  const mixed=await readResults();
+  assert.equal(mixed.length,23);
+  assert.deepEqual(mixed.filter(r=>!r.className.includes('IBGH')),finalRecords);
+  const added=mixed.find(r=>r.className==='FCI-IBGH3');
+  assert.equal(added.ibghPoints,94.5);
+  assert.equal(added.obedience,null);
+  await button('Ergebnisse').click();
+  const ibghRow=page.getByRole('row',{name:'Begleithundeprüfung bearbeiten'});
+  await ibghRow.waitFor();
+  assert.equal(await page.locator('tbody tr').count(),1);
+  await button('Statistik').click();
+  await page.getByText('Mittelwert 94,50',{exact:true}).waitFor();
+  await button('THS').click();
+  assert(!((await page.getByLabel('Disziplin').inputValue()).includes('IBGH')));
+  await button('IBGH').click();
+  await page.getByText('Mittelwert 94,50',{exact:true}).waitFor();
+  await page.reload();
+  await button('Ergebnisse').click();
+  await button('IBGH').click();
+  await ibghRow.click();
+  await button('Schritt 3 von 3: Leistungsdaten').click();
+  await assertEvaluation(94.5,[]);
+  console.log('IBGH_EDITOR_DRAFT_ISOLATION_STATS_AND_RELOAD_OK');
   violations.push(...await page.evaluate(()=>window.__violations));
   assert.deepEqual(errors,[]);assert.deepEqual(violations,[]);
 } catch(error){

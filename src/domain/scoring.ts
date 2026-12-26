@@ -2,7 +2,7 @@ import { matchingQualificationPeriods } from "./thsRules/qualificationPeriods";
 import { THS_QUALIFICATION_RULES } from "./thsRules";
 import type { AgeGroup } from "./thsRules/types";
 import type {
-  CompetitionClass,
+  ThsClass,
   CompetitionResult,
   Qualification,
   QualificationKey,
@@ -12,9 +12,9 @@ import { calculateAge } from "./profiles";
 import { hurdleFaultsTotal, isValidHurdleFaultDetail } from "./hurdleFaults";
 import { areValidSlalomFaultDetails, slalomFaultsTotal } from "./slalomFaults";
 import { areValidObstacleFaultDetails, obstacleFaultsTotal } from "./obstacleFaults";
-import { hurdleReferenceClass, isVierkampf, normalizedCrossCountryTime } from "./disciplines";
+import { hurdleReferenceClass, IBGH_MAX_POINTS, isIbgh, isVierkampf, normalizedCrossCountryTime } from "./disciplines";
 
-export const BASE_POINTS: Record<CompetitionClass, number> = {
+export const BASE_POINTS: Record<ThsClass, number> = {
   "FCI-VK1": 250, "FCI-VK2": 255, "FCI-VK3": 265,
   "VDH-S-VK": 340, "VDH-HL": 0, "VDH-DK": 240,
 };
@@ -43,7 +43,8 @@ function validateStandardRuns(result: CompetitionResult, errors: string[]) {
   validateRun(errors, "Hindernis", result.obstacle);
   const hurdleDetails = result.hurdles.faultDetails ?? [];
   if (hurdleDetails.length) {
-    if (!hurdleDetails.every((detail) => isValidHurdleFaultDetail(detail, hurdleReferenceClass(result.className))))
+    const level = result.className;
+    if (isIbgh(level) || !hurdleDetails.every((detail) => isValidHurdleFaultDetail(detail, hurdleReferenceClass(level))))
       errors.push("Hürden: Mindestens eine Detailangabe ist ungültig");
     if (finite(result.hurdles.faults) && hurdleFaultsTotal(hurdleDetails) !== result.hurdles.faults)
       errors.push("Hürden: Fehlerpunkte stimmen nicht mit den Detailangaben überein");
@@ -63,7 +64,11 @@ export function validateResult(result: CompetitionResult): string[] {
   if (!result.event.trim()) errors.push("Turnier / Verein fehlt");
   if (!result.handlerId || !result.handler.trim()) errors.push("Hundeführer fehlt");
   if (!result.dogId || !result.dog.trim()) errors.push("Hund fehlt");
-  if (isVierkampf(result.className)) {
+  if (isIbgh(result.className)) {
+    if (!finite(result.ibghPoints)) errors.push("Gesamtpunkte fehlen");
+    else if (result.ibghPoints < 0 || result.ibghPoints > IBGH_MAX_POINTS)
+      errors.push(`Gesamtpunkte müssen zwischen 0 und ${IBGH_MAX_POINTS} liegen`);
+  } else if (isVierkampf(result.className)) {
     if (!finite(result.obedience)) errors.push("Unterordnung fehlt");
     else if (result.obedience < 0 || result.obedience > 60) errors.push("Unterordnung muss zwischen 0 und 60 liegen");
     validateStandardRuns(result, errors);
@@ -136,6 +141,8 @@ function resultQualifications(result: CompetitionResult, total: number): Qualifi
 export function calculateScore(result: CompetitionResult): ScoreBreakdown {
   const errors = validateResult(result);
   if (errors.length) return { total: null, complete: false, qualifications: [], errors };
+  if (isIbgh(result.className))
+    return { total: result.ibghPoints!, complete: true, qualifications: [], errors: [] };
   let total: number;
   if (result.className === "VDH-HL") {
     total = round(runDeduction(result.obstacle) + runDeduction(result.obstacle2!) +

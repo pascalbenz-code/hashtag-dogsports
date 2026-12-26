@@ -60,7 +60,7 @@ export function ScreenGestures({ onRefresh, onBack, viewKey }: {
       if (kind === "back") {
         if (dx >= threshold.back && dx > 1.6 * Math.abs(dy)) {
           // A nested screen uses the same action as its visible Back control.
-          const stepBack = document.querySelector<HTMLButtonElement>(".app-view [data-screen-back]");
+          const stepBack = document.querySelector<HTMLButtonElement>(".app-swipe-surface:not([hidden]) .app-view [data-screen-back]");
           if (stepBack) stepBack.click();
           else callbacks.current.onBack?.();
         }

@@ -15,6 +15,10 @@ Allgemein erforderlich: Datum, Veranstaltung, existierende Hundeführer-/Hundzuo
 | VDH-S-VK | drei Laufdisziplinen; 1000-m-Zeit ≥ 0, Strecke > 0; Geburtsdatum und Geschlecht des Hundeführers |
 | VDH-HL | zwei Hindernisläufe und Leinenstatus beider Läufe |
 
+## IBGH-Erfassung
+
+Bei FCI-IBGH1, FCI-IBGH2 und FCI-IBGH3 wird die bereits feststehende Gesamtpunktzahl als `ibghPoints` eingetragen. Der gemeinsame Bereich von 0 bis 100 Punkten entspricht dem vorhandenen Bewertungsrahmen. Beide Grenzen sind eingeschlossen. Ohne gültigen Wert oder bei fehlenden allgemeinen Pflichtangaben bleibt der Eintrag ein Entwurf. Die Statistik trennt die drei Stufen. Die App vergibt hierfür keine Qualifikationen und übernimmt keine Richterübungen. Die für die gemeinsame Speicherstruktur erforderlichen Laufwerte bleiben leer.
+
 ## THS-Berechnungen
 
 Alle Ergebnisse werden auf zwei Nachkommastellen gerundet.

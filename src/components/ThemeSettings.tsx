@@ -90,10 +90,10 @@ export function ThemeSettings({
         </p>
       </div>
       <Card className="space-y-4">
-        <h3>Dashboard konfigurieren</h3>
+        <h3>Sportarten</h3>
         <p className="text-sm text-muted">
-          Welche Module sollen auf deiner Startseite erscheinen? Die Auswahl
-          gilt für dein Konto auf diesem Gerät. Standard: alle Module.
+          Wähle die Sportarten für Richter, Erstellen und Ergebnisse.
+          Deine Auswahl gilt für dieses Konto auf diesem Gerät.
         </p>
         {DASHBOARD_MODULES.map((m) => (
           <label
@@ -115,7 +115,7 @@ export function ThemeSettings({
           </label>
         ))}
         <Button variant="secondary" onClick={() => configureModules([])}>
-          Alle Module anzeigen
+          Alle Sportarten anzeigen
         </Button>
         {preferenceError ? <p role="alert">{preferenceError}</p> : null}
       </Card>

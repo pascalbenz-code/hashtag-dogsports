@@ -1,7 +1,7 @@
 import {
   lazy,
   Suspense,
-  useCallback,
+  Activity,
   useEffect,
   useMemo,
   useRef,
@@ -9,11 +9,8 @@ import {
 } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
-  X,
   ArrowLeft,
   ArrowRight,
-  ClipboardList,
-  ChevronRight,
   Cloud,
   Eraser,
   Medal,
@@ -21,7 +18,6 @@ import {
   Save,
   Search,
   Share2,
-  Scale,
   Settings,
   UsersRound,
 } from "lucide-react";
@@ -55,9 +51,10 @@ import { ObstacleFaultDetails } from "./components/ObstacleFaultDetails";
 import { ProfilesManager } from "./components/ProfilesManager";
 import { ShareResultDialog } from "./components/ShareResultDialog";
 import { ModuleNavigation } from "./components/ModuleNavigation";
-import { NotificationBell } from "./components/NotificationBell";
+import { useNotifications } from "./hooks/useNotifications";
+import { NotificationBell, Notifications } from "./components/NotificationBell";
 import { loadOwnIdentifiers, type DogIdentifier } from "./data/identifiers";
-import { dashboardPreferenceKey, readHiddenModules } from "./domain/dashboardPreferences";
+import { DASHBOARD_MODULES, dashboardPreferenceKey, readHiddenModules } from "./domain/dashboardPreferences";
 import { CloudSyncPanel } from "./components/CloudSyncPanel";
 import { AuthGate } from "./components/AuthGate";
 import { DashboardMetric } from "./components/DashboardMetric";
@@ -91,7 +88,10 @@ import {
 } from "./domain/obstacleFaults";
 import {
   CLASS_LABELS,
-  COMPETITION_CLASSES,
+  classesForSport,
+  IBGH_MAX_POINTS,
+  isIbgh,
+  sportForClass,
   hurdleReferenceClass,
   isTimeResult,
   isVierkampf,
@@ -99,7 +99,9 @@ import {
 } from "./domain/disciplines";
 import {
   primaryTab,
-  type PrimaryTab,
+  isSportTab,
+  PANEL_LABELS,
+  type AppPanel,
   getNextSwipeTab,
   getTabTransitionDirection,
   type SportModule,
@@ -110,7 +112,7 @@ import {
   loadNewResultForm,
   loadResultFormStep,
   resetResultForm,
-  RESULT_FORM_DRAFT_KEY,
+  draftKey,
   saveResultFormStep,
   type ResultFormStep,
 } from "./domain/resultForm";
@@ -132,20 +134,20 @@ const IbghJudgeForm = lazy(() =>
     default: IbghJudgeForm,
   })),
 );
-type AppPanel = "profiles" | "cloud" | "settings" | "community" | null;
 interface AppHistoryState {
-  dogsportsNavigation: true;
+  dogsportsNavigation: "unified";
   index: number;
-  sportModule: SportModule | null;
+  sportModule: SportModule;
+  discoverClubs?: boolean;
   tab: Tab;
-  panel: AppPanel;
+  panel: AppPanel | null;
   editingId: string | null;
 }
 const isAppHistoryState = (value: unknown): value is AppHistoryState =>
   Boolean(
     value &&
       typeof value === "object" &&
-      (value as Partial<AppHistoryState>).dogsportsNavigation === true &&
+      (value as Partial<AppHistoryState>).dogsportsNavigation === "unified" &&
       typeof (value as Partial<AppHistoryState>).index === "number",
   );
 const EMPTY_RESULTS: CompetitionResult[] = [];
@@ -209,198 +211,99 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
     window.addEventListener("dogsports-feed-refresh", refreshFeed);
     return () => window.removeEventListener("dogsports-feed-refresh", refreshFeed);
   }, []);
-  const [chooseModule, setChooseModule] = useState<Tab | null>(null);
-  const [sportModule, setSportModule] = useState<SportModule | null>(null);
-  const [showProfiles, setShowProfiles] = useState(false);
-  const [showCloud, setShowCloud] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showCommunity, setShowCommunity] = useState(false);
+  const notifications = useNotifications(accountId);
   const [shareResult, setShareResult] = useState<CompetitionResult | null>(null);
-  const [tab, setTab] = useState<Tab>("dashboard");
-  const [editing, setEditing] = useState<CompetitionResult | null>(null);
+  const [view, setView] = useState<AppHistoryState>(() => ({
+    dogsportsNavigation: "unified",
+    index: 0,
+    tab: "dashboard",
+    panel: null,
+    sportModule: hiddenModules.includes("ths") ? "ibgh" : "ths",
+    editingId: null,
+  }));
   const [transitionDirection, setTransitionDirection] =
     useState<ViewTransitionDirection>("lateral");
-  const historyIndex = useRef(0);
-  const historyReady = useRef(false);
-  const panel: AppPanel = showCommunity ? "community" : showProfiles
-    ? "profiles"
-    : showCloud
-      ? "cloud"
-      : showSettings
-        ? "settings"
-        : null;
-
-  const resolveEditor = useCallback(
-    (editingId: string | null) => {
-      if (!editingId) return null;
-      const localDraft = loadNewResultForm();
-      if (localDraft.id === editingId) return localDraft;
-      const persisted = results.find((result) => result.id === editingId);
-      return persisted ? structuredClone(persisted) : localDraft;
-    },
-    [results],
-  );
-  const applyView = useCallback(
-    (
-      view: Omit<AppHistoryState, "dogsportsNavigation" | "index">,
-      direction: ViewTransitionDirection,
-    ) => {
-      runViewTransition(direction, () => {
-        setTransitionDirection(direction);
-        setSportModule(view.sportModule);
-        setTab(view.tab);
-        setShowProfiles(view.panel === "profiles");
-        setShowCloud(view.panel === "cloud");
-        setShowSettings(view.panel === "settings");
-        setShowCommunity(view.panel === "community");
-        setEditing((current) =>
-          view.tab === "new"
-            ? current?.id === view.editingId
-              ? current
-              : resolveEditor(view.editingId)
-            : null,
-        );
-      });
-      window.scrollTo({ top: 0, behavior: "instant" });
-    },
-    [resolveEditor],
-  );
-  const changeView = (
-    view: Omit<AppHistoryState, "dogsportsNavigation" | "index">,
-    direction: ViewTransitionDirection,
-    mode: "push" | "replace" = "push",
-  ) => {
-    const index =
-      mode === "push" ? historyIndex.current + 1 : historyIndex.current;
-    const state: AppHistoryState = {
-      ...view,
-      dogsportsNavigation: true,
-      index,
-    };
-    historyIndex.current = index;
-    window.history[mode === "push" ? "pushState" : "replaceState"](
-      state,
-      "",
-    );
-    applyView(view, direction);
-  };
-  const navigate = (
-    next: Tab,
-    direction = getTabTransitionDirection(tab, next),
-    mode: "push" | "replace" = "push",
-  ) => {
-    if (next === tab && panel === null && mode === "push") return;
-    changeView(
-      {
-        sportModule,
-        tab: next,
-        panel: null,
-        editingId: null,
-      },
-      direction,
-      mode,
-    );
-  };
-  const open = (result?: CompetitionResult) => {
-    const next = structuredClone(result ?? loadNewResultForm());
-    changeView(
-      {
-        sportModule: sportModule ?? "ths",
-        tab: "new",
-        panel: null,
-        editingId: next.id,
-      },
-      "forward",
-    );
-  };
-  const openModule = (nextModule: SportModule, target: Tab = "dashboard") => {
-    changeView(
-      {
-        sportModule: nextModule,
-        tab: target,
-        panel: null,
-        editingId: target === "new" && nextModule === "ths" ? loadNewResultForm().id : null,
-      },
-      "forward",
-    );
-  };
-  const goHome = () => {
-    if (!sportModule && panel === null) return;
-    changeView(
-      {
-        sportModule: null,
-        tab: "dashboard",
-        panel: null,
-        editingId: null,
-      },
-      "backward",
-    );
-  };
-
+  const [homeVersion, setHomeVersion] = useState(0);
+  const { tab, panel } = view;
+  const available = DASHBOARD_MODULES.filter(m => !hiddenModules.includes(m.id));
+  const sport = hiddenModules.includes(view.sportModule)
+    ? available[0]?.id : view.sportModule;
+  const bySport = useMemo(() => {
+    const groups: Record<SportModule, CompetitionResult[]> = { ths: [], ibgh: [] };
+    for (const result of results) groups[sportForClass(result.className)].push(result);
+    return groups;
+  }, [results]);
+  const viewIndex = useRef(0);
+  const initialView = useRef(view);
   useEffect(() => {
-    const initialState: AppHistoryState = {
-      dogsportsNavigation: true,
-      index: 0,
-      sportModule: null,
-      tab: "dashboard",
-      panel: null,
-      editingId: null,
-    };
-    window.history.replaceState(initialState, "");
-    historyIndex.current = 0;
-    historyReady.current = true;
-  }, []);
-  useEffect(() => {
+    window.history.replaceState(initialView.current, "");
     const handlePopState = (event: PopStateEvent) => {
-      if (!historyReady.current || !isAppHistoryState(event.state)) return;
-      const direction =
-        event.state.index < historyIndex.current ? "backward" : "forward";
-      historyIndex.current = event.state.index;
-      applyView(event.state, direction);
+      if (!isAppHistoryState(event.state)) return;
+      const next = event.state;
+      setTransitionDirection(next.index < viewIndex.current ? "backward" : "forward");
+      viewIndex.current = next.index;
+      setView(next);
+      window.scrollTo({ top: 0, behavior: "instant" });
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [applyView]);
+  }, []);
 
-  const togglePanel = (nextPanel: Exclude<AppPanel, null>) => {
-    if (panel === nextPanel && historyIndex.current > 0) {
-      window.history.back();
+  const changeView = (
+    changes: Partial<Pick<AppHistoryState, "sportModule" | "panel" | "tab" | "editingId" | "discoverClubs">>,
+    direction: ViewTransitionDirection,
+    replace = false,
+  ) => {
+    const next = {
+      ...view,
+      sportModule: sport ?? view.sportModule,
+      ...changes,
+      index: replace ? view.index : view.index + 1,
+    };
+    window.history[replace ? "replaceState" : "pushState"](next, "");
+    viewIndex.current = next.index;
+    runViewTransition(direction, () => {
+      setTransitionDirection(direction);
+      setView(next);
+    });
+    if (direction !== "lateral") window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const navigate = (
+    next: Tab,
+    { result, discoverClubs = false, replace = false }: {
+      result?: CompetitionResult;
+      discoverClubs?: boolean;
+      replace?: boolean;
+    } = {},
+  ) => {
+    if (next === "dashboard") setHomeVersion(n => n + 1);
+    if (tab === next && !panel && !result && !view.discoverClubs) {
+      window.scrollTo({ top: 0 });
       return;
     }
     changeView(
-      {
-        sportModule,
-        tab,
-        panel: nextPanel,
-        editingId: editing?.id ?? null,
-      },
-      "forward",
+      { tab: next, panel: null, editingId: result?.id ?? null, discoverClubs },
+      panel ? "backward" : getTabTransitionDirection(tab, next),
+      replace || !!panel,
     );
   };
-  const isFlow = panel !== null || tab === "new";
-  const backLabel = panel === "community" ? "Community schließen"
-    : panel === "profiles" ? "Profil schließen"
-    : panel === "settings" ? "Einstellungen schließen"
-    : panel === "cloud" ? "Cloud-Sicherung schließen"
-    : tab === "new" ? "Erfassung schließen"
-    : sportModule ? "Eine Ansicht zurück" : null;
+  const open = (result?: CompetitionResult) => navigate("new", { result });
+  const goHome = () => navigate("dashboard");
+  const findClub = () => navigate("dashboard", { discoverClubs: true });
   const goBack = () => {
-    if (historyIndex.current > 0) window.history.back();
-    else if (sportModule || panel) goHome();
+    if (view.index > 0) window.history.back();
+    else goHome();
   };
-  const selectTab = (next: PrimaryTab) => {
-    if (next === "profiles") {
-      if (!showProfiles) togglePanel("profiles");
-      else window.scrollTo({ top: 0 });
-    } else if (next === tab && !panel) {
-      window.scrollTo({ top: 0 });
-    } else if (!sportModule && next !== "dashboard") {
-      const available = (["ths", "ibgh"] as const).filter(m => !hiddenModules.includes(m));
-      if (available.length === 1) openModule(available[0], next);
-      else if (available.length === 2) setChooseModule(next);
-      else togglePanel("settings");
-    } else if (next === "new" && sportModule === "ths") open();
-    else navigate(next);
+  const togglePanel = (next: AppPanel) => {
+    if (next === panel) goBack();
+    else changeView({ panel: next }, "forward", !!panel);
+  };
+  const selectSport = (next: SportModule) => {
+    if (next === sport) return;
+    // A data filter must not push a new page or animate the whole screen.
+    const updated = { ...view, sportModule: next, editingId: null };
+    window.history.replaceState(updated, "");
+    setView(updated);
   };
   const refresh = async () => {
     setRefreshVersion(n => n + 1);
@@ -410,68 +313,38 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
       : { kind: "error", title: navigator.onLine ? "Aktualisierung fehlgeschlagen" : "Offline",
           message: "Die lokalen Daten bleiben verfügbar. Prüfe deine Cloud-Verbindung." });
   };
-  const contentVisible = !showProfiles && !showCloud && !showSettings && !showCommunity;
-  const moduleTitle = contentVisible && sportModule ? `MODUL ${sportModule.toUpperCase()}` : null;
-  const nextSwipeTab = sportModule ? getNextSwipeTab(tab) : null;
-  const viewKey = `${panel ?? sportModule ?? "home"}-${tab}`;
+  const viewKey = panel ?? tab;
+  const nextSwipeTab = getNextSwipeTab(tab);
   const swipeHandlers = useSwipeNavigation({
-    disabled: !contentVisible || !sportModule,
+    disabled: !!panel || tab === "profiles",
     viewKey,
-    onSwipeLeft: nextSwipeTab
-      ? () => nextSwipeTab === "new" && sportModule === "ths" ? open() : navigate(nextSwipeTab, "forward")
-      : undefined,
-    onSwipeRight: () => {
-      if (historyIndex.current > 0) window.history.back();
-    },
+    onSwipeLeft: nextSwipeTab ? () => navigate(nextSwipeTab) : undefined,
+    onSwipeRight: view.index > 0 ? goBack : undefined,
   });
+  const backLabel = panel ? PANEL_LABELS[panel] : null;
   return (
     <div className="app-shell min-h-dvh">
-      <ScreenGestures onRefresh={refresh} onBack={backLabel ? goBack : undefined} viewKey={viewKey} />
-      {chooseModule && <ModulePicker onPick={(next) => {
-        setChooseModule(null);
-        openModule(next, chooseModule);
-      }} onClose={() => setChooseModule(null)} />}
+      <ScreenGestures onRefresh={refresh} onBack={goBack} viewKey={viewKey} />
       <header className="app-header">
-        {backLabel ? (
-          <button
-            type="button"
-            className="header-back-button"
-            aria-label={backLabel}
-            title={backLabel}
-            onClick={goBack}
-          >
-            {isFlow ? <X aria-hidden="true" /> : <ArrowLeft aria-hidden="true" />}
+        {backLabel && (
+          <button type="button" className="header-back-button" aria-label={backLabel}
+            title={backLabel} onClick={goBack}>
+            <ArrowLeft aria-hidden="true" />
           </button>
-        ) : null}
-        <button
-          type="button"
-          className="header-brand-button"
-          onClick={goHome}
-          aria-label="Zur Startseite"
-        >
-          <span className="brand">{moduleTitle ?? <><b>#</b>Dogsports</>}</span>
-          {!moduleTitle ? <span className="crumb">
-            {showCommunity ? "Community · Vereine & Neuigkeiten" : showCloud
-              ? "Cloud-Sicherung · alle Module"
-              : showSettings
-              ? "Einstellungen · alle Module"
-              : showProfiles
-              ? "Globale Profile · alle Module"
-              : "Startseite · Modulauswahl"}
-          </span> : null}
+        )}
+        <button type="button" className="header-brand-button" onClick={goHome} aria-label="Zur Startseite">
+          <span className="brand"><b>#</b>Dogsports</span>
         </button>
-        <ModuleNavigation sportModule={sportModule} active={primaryTab(tab, showProfiles)} onNavigate={selectTab} />
+        <ModuleNavigation active={primaryTab(tab)} onNavigate={next => navigate(next)} />
         <div className="header-actions">
-          {cloud.user ? <NotificationBell userId={cloud.user.id} openCommunity={() => togglePanel("community")} /> : null}
+          <NotificationBell unread={notifications.data.unread} active={panel === "notifications"}
+            onClick={() => togglePanel("notifications")} />
           <button
             type="button"
-            className={`header-cloud-button ${showCloud ? "active" : ""} ${cloud.status}`}
+            className={`header-cloud-button ${panel === "cloud" ? "active" : ""} ${cloud.status}`}
             onClick={() => togglePanel("cloud")}
-            aria-label={
-              cloud.user
-                ? `Cloud-Sicherung öffnen, ${cloud.pendingCount} Änderung(en) warten`
-                : "Cloud-Sicherung öffnen"
-            }
+            aria-pressed={panel === "cloud"}
+            aria-label={`Cloud-Sicherung öffnen, ${cloud.pendingCount} Änderung(en) warten`}
             title="Cloud-Sicherung"
           >
             <Cloud aria-hidden="true" />
@@ -479,8 +352,9 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
           </button>
           <button
             type="button"
-            className={`header-settings-button ${showSettings ? "active" : ""}`}
+            className={`header-settings-button ${panel === "settings" ? "active" : ""}`}
             onClick={() => togglePanel("settings")}
+            aria-pressed={panel === "settings"}
             aria-label="Einstellungen"
             title="Einstellungen"
           >
@@ -489,207 +363,106 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
           </button>
         </div>
       </header>
-      {shareResult && cloud.user ? <ShareResultDialog result={shareResult} userId={cloud.user.id} close={() => setShareResult(null)} openCommunity={() => { setShareResult(null); togglePanel("community"); }} /> : null}
+      {shareResult && (
+        <ShareResultDialog result={shareResult} userId={accountId} close={() => setShareResult(null)}
+          openCommunity={() => { setShareResult(null); findClub(); }} />
+      )}
       <main className="app-content mx-auto max-w-6xl px-4 py-6">
-        <div className="app-swipe-surface" {...swipeHandlers}>
-          <div
-            className={`app-view app-view--${transitionDirection}`}
-            key={viewKey}
-          >
-        {showCloud ? <CloudSyncPanel cloud={cloud} /> : null}
-        {showProfiles ? <><Button variant="secondary" onClick={() => togglePanel("community")}>Verein suchen oder beitreten</Button><ProfilesManager handlers={handlers} dogs={dogs} userCode={identifiers.userId} dogCodes={identifiers.dogs} identifierError={identifierError} /></> : null}
-        {showSettings ? <ThemeSettings hiddenModules={hiddenModules} configureModules={configureModules} preferenceError={preferenceError} userCode={identifiers.userId} identifierError={identifierError} /> : null}
-        {showCommunity && cloud.user ? <Suspense fallback={<Card>Community wird geladen …</Card>}><Community refreshVersion={refreshVersion} userId={cloud.user.id} results={results} suggestedClubs={[...new Set(handlers.map(h => h.club.trim()).filter(Boolean))]} /></Suspense> : null}
-        {contentVisible && tab === "dashboard" ? <Button variant="secondary" onClick={() => togglePanel("community")}><UsersRound size={18} /> Community · Meine Vereine</Button> : null}
-        {contentVisible && !sportModule ? <StartPage openModule={openModule} hiddenModules={hiddenModules} openSettings={() => togglePanel("settings")} /> : null}
-        {contentVisible && sportModule && (tab === "results" || tab === "stats") && (
-          <div className="community-tabs" role="group" aria-label="Ergebnisauswertung">
-            <button type="button" className={tab === "results" ? "active" : ""} aria-pressed={tab === "results"} onClick={() => navigate("results")}>Liste</button>
-            <button type="button" className={tab === "stats" ? "active" : ""} aria-pressed={tab === "stats"} onClick={() => navigate("stats")}>Statistik</button>
+        {panel && (
+          <div className={`app-view app-view--${transitionDirection}`} key={panel}>
+            {panel === "notifications" && (
+              <Notifications notifications={notifications} openFeed={goHome} />
+            )}
+            {panel === "cloud" && <CloudSyncPanel cloud={cloud} />}
+            {panel === "settings" && (
+              <ThemeSettings hiddenModules={hiddenModules} configureModules={configureModules}
+                preferenceError={preferenceError} userCode={identifiers.userId} identifierError={identifierError} />
+            )}
           </div>
         )}
-        {contentVisible && sportModule === "ths" && tab === "dashboard" ? (
-          <Dashboard results={results} open={open} share={setShareResult} />
-        ) : null}
-        {contentVisible && sportModule === "ths" && tab === "results" ? (
-          <Results create={() => open()} results={results} handlers={handlers} dogs={dogs} open={open} share={setShareResult} />
-        ) : null}
-        {contentVisible && sportModule === "ths" && tab === "new" ? (
-          <Editor
-            initial={editing ?? loadNewResultForm()}
-            close={() => navigate("results", "backward", "replace")}
-            onChange={setEditing}
-            handlers={handlers}
-            dogs={dogs}
-            results={results}
-            manageProfiles={() => togglePanel("profiles")}
-            previousPage={() => navigate("judge", "backward")}
-            nextPage={() => navigate("results", "forward")}
-            share={setShareResult}
-          />
-        ) : null}
-        {contentVisible && sportModule === "ths" && tab === "stats" ? (
-          <Statistics results={results} />
-        ) : null}
-        {contentVisible && sportModule === "ths" && tab === "judge" ? (
-          <Suspense fallback={<Hint text="Leistungsrichter wird geladen …" />}>
-            <JudgeForm />
-          </Suspense>
-        ) : null}
-        {contentVisible && sportModule === "ibgh" && tab === "dashboard" ? (
-          <IbghDashboard start={() => navigate("judge")} />
-        ) : null}
-        {contentVisible && sportModule === "ibgh" && tab === "judge" ? (
-          <Suspense fallback={<Hint text="Leistungsrichter wird geladen …" />}>
-            <IbghJudgeForm />
-          </Suspense>
-        ) : null}
-        {contentVisible && sportModule === "ibgh" && tab === "results" ? (
-          <ModulePlaceholder start={() => navigate("judge")} module="IBGH" title="Ergebnisse" />
-        ) : null}
-        {contentVisible && sportModule === "ibgh" && tab === "new" ? (
-          <ModulePlaceholder start={() => navigate("judge")} module="IBGH" title="Neuer Eintrag" />
-        ) : null}
-        {contentVisible && sportModule === "ibgh" && tab === "stats" ? (
-          <ModulePlaceholder start={() => navigate("judge")} module="IBGH" title="Statistik" />
-        ) : null}
+        <Activity mode={panel ? "hidden" : "visible"}>
+          <div className="app-swipe-surface" hidden={!!panel} {...swipeHandlers}>
+            <div className={`app-view app-view--${transitionDirection}`} key={tab}>
+              {tab === "dashboard" && (
+                <Suspense fallback={<Card>Vereinsfeed wird geladen …</Card>}>
+                  <Community key={homeVersion} refreshVersion={refreshVersion} userId={accountId}
+                    discoverClubs={view.discoverClubs} results={results}
+                    suggestedClubs={[...new Set(handlers.map(h => h.club.trim()).filter(Boolean))]} />
+                </Suspense>
+              )}
+              {tab === "profiles" && (
+                <>
+                  <Button variant="secondary" onClick={findClub}><UsersRound /> Verein suchen oder beitreten</Button>
+                  <ProfilesManager handlers={handlers} dogs={dogs} userCode={identifiers.userId}
+                    dogCodes={identifiers.dogs} identifierError={identifierError} />
+                </>
+              )}
+              {isSportTab(tab) && (sport ? (
+                <div className="sport-toolbar">
+                  <div className="community-tabs sport-switch" role="group" aria-label="Sportart">
+                    {available.map(({ id, label }) => (
+                      <button key={id} type="button" className={id === sport ? "active" : ""}
+                        aria-pressed={id === sport} onClick={() => selectSport(id)}>{label}</button>
+                    ))}
+                  </div>
+                  {(tab === "results" || tab === "stats") && (
+                    <div className="community-tabs" role="group" aria-label="Ergebnisauswertung">
+                      <button type="button" className={tab === "results" ? "active" : ""}
+                        aria-pressed={tab === "results"} onClick={() => navigate("results")}>Liste</button>
+                      <button type="button" className={tab === "stats" ? "active" : ""}
+                        aria-pressed={tab === "stats"} onClick={() => navigate("stats")}>Statistik</button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Card className="space-y-3">
+                  <p>Alle Sportarten sind ausgeblendet. Deine Daten bleiben erhalten.</p>
+                  <Button onClick={() => configureModules([])}>Alle Sportarten anzeigen</Button>
+                </Card>
+              ))}
+              {sport && tab === "results" && (
+                <Results sport={sport} results={bySport[sport]} allResults={results}
+                  handlers={handlers} dogs={dogs} open={open} share={setShareResult} create={() => open()} />
+              )}
+              {sport && tab === "new" && (
+                <Editor sport={sport} initial={bySport[sport].find(r => r.id === view.editingId)}
+                  close={() => navigate("results", { replace: true })}
+                  handlers={handlers} dogs={dogs} results={bySport[sport]}
+                  manageProfiles={() => navigate("profiles")}
+                  previousPage={() => navigate("judge")}
+                  nextPage={() => navigate("results")}
+                  share={setShareResult}
+                />
+              )}
+              {sport && tab === "stats" && (
+                <Statistics sport={sport} results={bySport[sport]} />
+              )}
+              {sport && tab === "judge" && (
+                <div>
+                  {available.map(({ id }) => (
+                    <Activity key={id} mode={sport === id ? "visible" : "hidden"}>
+                      <Suspense fallback={<Hint text="Leistungsrichter wird geladen …" />}>
+                        {id === "ths" ? <JudgeForm /> : <IbghJudgeForm />}
+                      </Suspense>
+                    </Activity>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </Activity>
       </main>
     </div>
   );
 }
 
-function ModulePicker({ onPick, onClose }: { onPick: (sport: SportModule) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
-  return (
-    <dialog className="app-dialog" ref={ref} aria-labelledby="pick-title" onClose={onClose}>
-      <button className="dialog-close" aria-label="Schließen" onClick={() => ref.current?.close()}><X /></button>
-      <h2 id="pick-title">Sportbereich wählen</h2>
-      <div className="grid gap-3">
-        <Button onClick={() => onPick("ths")}>THS · Turnierhundsport</Button>
-        <Button variant="secondary" onClick={() => onPick("ibgh")}>IBGH · Begleithundesport</Button>
-      </div>
-    </dialog>
-  );
-}
-
-function StartPage({
-  openModule,
-  hiddenModules,
-  openSettings,
-}: {
-  openModule: (sportModule: SportModule) => void;
-  hiddenModules: SportModule[];
-  openSettings: () => void;
-}) {
-  return (
-    <div className="start-page">
-      <h1>Sportbereiche</h1>
-      <div className="module-selection">
-        {!hiddenModules.includes("ths") && (
-          <ModuleChoice
-            code="THS"
-            title="Turnierhundsport"
-            image="jump.webp"
-            onClick={() => openModule("ths")}
-          />
-        )}
-        {!hiddenModules.includes("ibgh") && (
-          <ModuleChoice
-            code="IBGH"
-            title="Begleithundesport"
-            image="heel.webp"
-            onClick={() => openModule("ibgh")}
-          />
-        )}
-      </div>
-      {hiddenModules.length ? <Card className="space-y-3"><p>Du hast Module auf deiner Startseite ausgeblendet. Deine gespeicherten Daten bleiben erhalten.</p><Button variant="secondary" onClick={openSettings}>Dashboard konfigurieren</Button></Card> : null}
-    </div>
-  );
-}
-
-function ModuleChoice({
-  code,
-  title,
-  image,
-  onClick,
-}: {
-  code: "THS" | "IBGH";
-  title: string;
-  image: string;
-  onClick: () => void;
-}) {
-  return (
-    <button type="button" className="module-choice" aria-label={code} onClick={onClick}>
-      <img src={`${import.meta.env.BASE_URL}${image}`} alt="" />
-      <span className="module-choice-caption">
-        <span><strong>{title}</strong><small>{code}</small></span>
-        <ChevronRight aria-hidden="true" />
-      </span>
-    </button>
-  );
-}
-
-function IbghDashboard({ start }: { start: () => void }) {
-  return (
-    <>
-      <div className="dashboard-heading">
-        <h1>Begleithundesport</h1>
-        <Button type="button" onClick={start}><Scale /> Leistungsrichter öffnen</Button>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <PreparedArea title="Ergebnisse" />
-        <PreparedArea title="Neuer Eintrag" />
-        <PreparedArea title="Statistik" />
-      </div>
-    </>
-  );
-}
-
-function PreparedArea({ title }: { title: string }) {
-  return (
-    <Card>
-      <span className="badge draft">In Vorbereitung</span>
-      <h3 className="mt-3">{title}</h3>
-      <p className="mt-2 text-sm text-muted">
-        Nutze bis dahin den Leistungsrichter für eine Übungsbewertung.
-      </p>
-    </Card>
-  );
-}
-
-function ModulePlaceholder({
-  start,
-  module,
-  title,
-}: {
-  start: () => void;
-  module: "IBGH";
-  title: string;
-}) {
-  return (
-    <Card className="module-placeholder">
-      <span className="module-choice-icon">
-        <ClipboardList aria-hidden="true" />
-      </span>
-      <p className="eyebrow text-teal">MODUL {module}</p>
-      <h2>{title}</h2>
-      <span className="badge draft">In Vorbereitung</span>
-      <p className="text-sm text-muted">
-        Für IBGH kannst du bereits eine Übung bewerten. Ergebnisse werden in diesem Modul noch nicht gespeichert.
-      </p>
-      <Button onClick={start}><Scale /> Leistungsrichter öffnen</Button>
-    </Card>
-  );
-}
-
-function Dashboard({
+function ResultOverview({
+  sport,
   results,
   open,
   share,
 }: {
+  sport: SportModule;
   results: CompetitionResult[];
   open: (r?: CompetitionResult) => void;
   share: (r: CompetitionResult) => void;
@@ -722,15 +495,14 @@ function Dashboard({
   };
   return (
     <>
-      <div className="dashboard-heading">
-        <h1>Turnierhundsport</h1>
-        <Button type="button" onClick={() => open()}><Plus /> Ergebnis erfassen</Button>
-      </div>
+      <Button type="button" onClick={() => open()}><Plus /> Ergebnis erfassen</Button>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <DashboardMetric value={String(results.length)} label="Turniere" />
         <DashboardMetric value={String(complete.length)} label="Vollständig" />
         <DashboardMetric value={String(drafts)} label="Entwürfe" />
-        <DashboardMetric value={String(q)} label="Qualifikationen" accent />
+        {sport === "ibgh"
+          ? <DashboardMetric value={String(new Set(complete.map(r => r.className)).size)} label="Stufen" accent />
+          : <DashboardMetric value={String(q)} label="Qualifikationen" accent />}
       </div>
       {latest && <section>
         <Title
@@ -742,6 +514,7 @@ function Dashboard({
             value={metric(bests.total, (r) => calculateScore(r).total)}
             unit={latest && isTimeResult(latest.className) ? "s" : undefined}
           />
+          {!isIbgh(latest.className) && <>
           <Mini
             label="Unterordnung"
             value={metric(bests.obedience, (r) => r.obedience)}
@@ -761,6 +534,7 @@ function Dashboard({
             value={metric(bests.obstacle, (r) => r.obstacle.time)}
             unit="s"
           />
+          </>}
         </div>
       </section>}
       <Card>
@@ -792,7 +566,17 @@ function Dashboard({
     </>
   );
 }
+const defaultFilters: ResultFilters = {
+  query: "",
+  className: "all",
+  qualification: "all",
+  includeDrafts: true,
+  sort: "date-desc",
+};
+
 function Results({
+  sport,
+  allResults,
   create,
   results,
   handlers,
@@ -800,22 +584,21 @@ function Results({
   open,
   share,
 }: {
+  sport: SportModule;
+  allResults: CompetitionResult[];
   create: () => void;
   results: CompetitionResult[];
   handlers: HandlerProfile[];
   dogs: DogProfile[];
-  open: (r: CompetitionResult) => void;
+  open: (r?: CompetitionResult) => void;
   share: (r: CompetitionResult) => void;
 }) {
-  const [f, setF] = useState<ResultFilters>({
-      query: "",
-      className: "all",
-      qualification: "all",
-      includeDrafts: true,
-      sort: "date-desc",
-    }),
-    shown = useMemo(() => filterAndSort([...results], f), [results, f]),
+  const [filters, setFilters] = useState({ ths: defaultFilters, ibgh: defaultFilters });
+  const f = filters[sport];
+  const setF = (next: ResultFilters) => setFilters({ ...filters, [sport]: next });
+  const shown = useMemo(() => filterAndSort(results, f), [results, f]),
     bests = useMemo(() => bestIds(results), [results]);
+  const [showOverview, setShowOverview] = useState(false);
   const [importState, setImportState] = useState<ImportState | null>(null);
   const importError = (error: unknown) =>
     setImportState({
@@ -845,7 +628,7 @@ function Results({
         const ids = new Set(existing.map((item) => item.id));
         return imported.filter((item) => ids.has(item.id)).length;
       };
-      const count = countConflicts(results, incoming.results) +
+      const count = countConflicts(allResults, incoming.results) +
         countConflicts(handlers, incoming.handlers) + countConflicts(dogs, incoming.dogs);
       if (count) setImportState({ kind: "conflict", count, backup: incoming });
       else await finishImport(incoming, false);
@@ -856,6 +639,12 @@ function Results({
   return (
     <>
       <Title text="Ergebnisse" />
+      {results.length > 0 && (
+        <details className="result-overview" onToggle={e => setShowOverview(e.currentTarget.open)}>
+          <summary className="cursor-pointer font-bold">Übersicht und Bestleistungen</summary>
+          {showOverview && <ResultOverview sport={sport} results={results} open={open} share={share} />}
+        </details>
+      )}
       <Card className="space-y-3">
         <label className="result-search">
           <Search size={19} aria-hidden="true" />
@@ -881,13 +670,14 @@ function Results({
             }
           >
             <option value="all">Alle Disziplinen</option>
-            {COMPETITION_CLASSES.map((value) => (
+            {classesForSport(sport).map((value) => (
               <option value={value} key={value}>{CLASS_LABELS[value]}</option>
             ))}
           </select>
           <select
             className="control"
             aria-label="Qualifikation"
+            disabled={sport === "ibgh"}
             value={f.qualification}
             onChange={(e) =>
               setF({
@@ -896,7 +686,7 @@ function Results({
               })
             }
           >
-            <option value="all">Alle Qualis</option>
+            <option value="all">{sport === "ibgh" ? "Keine Qualis" : "Alle Qualis"}</option>
             <option value="promotion-vk2">Aufstieg-VK2</option>
             <option value="promotion-vk3">Aufstieg-VK3</option>
             <option value="swhv">swhv</option>
@@ -947,6 +737,7 @@ function Results({
                 "Hundeführer / Hund",
                 "Turnier / Verein",
                 "Stufe",
+                ...(sport === "ths" ? [
                 "Zusatzdaten",
                 "UO",
                 "Hürden",
@@ -955,8 +746,9 @@ function Results({
                 "F.",
                 "Hindernis",
                 "F.",
+                ] : []),
                 "Gesamt",
-                "Qualifikationen",
+                ...(sport === "ths" ? ["Qualifikationen"] : []),
                 "Status",
               ].map((x, i) => (
                 <th key={i}>{x}</th>
@@ -983,6 +775,7 @@ function Results({
                   <td>{r.handler} / {r.dog}</td>
                   <td>{r.event}</td>
                   <td>{CLASS_LABELS[r.className]}</td>
+                  {sport === "ths" && <>
                   <td>{additionalResultSummary(r)}</td>
                   <td className={bests.obedience.has(r.id) ? "best" : ""}>
                     {fmt(r.obedience)}
@@ -1026,13 +819,18 @@ function Results({
                       ? ` · ${r.obstacle.faultDetails.length} Details`
                       : ""}
                   </td>
+                  </>}
                   <td className={bests.total.has(r.id) ? "best" : ""}>
                     {fmt(s.total)}{isTimeResult(r.className) ? " s" : ""}
                   </td>
+                  {sport === "ths" && <td><Qualis list={s.qualifications} /></td>}
                   <td>
-                    <Qualis list={s.qualifications} />
+                    <Status score={s} />
+                    {s.complete && sport === "ths" && (
+                      <Button size="sm" variant="secondary" onClick={e => { e.stopPropagation(); share(r); }}
+                        onKeyDown={e => e.stopPropagation()}><Share2 size={16} /> Im Verein teilen</Button>
+                    )}
                   </td>
-                  <td>{s.complete ? <><span>Vollständig</span><Button size="sm" variant="secondary" onClick={e => { e.stopPropagation(); share(r); }} onKeyDown={e => e.stopPropagation()}><Share2 size={16} /> Im Verein teilen</Button></> : "Entwurf"}</td>
                 </tr>
               );
             })}
@@ -1044,14 +842,14 @@ function Results({
           <h3>{results.length ? "Keine Treffer" : "Dein erstes Ergebnis"}</h3>
           <p>{results.length ? "Setze Suche und Filter zurück, um alle Einträge zu sehen." : "Erfasse dein erstes Turnier oder importiere unten ein Backup."}</p>
           {results.length
-            ? <Button onClick={() => setF({query:"", className:"all", qualification:"all", includeDrafts:true, sort:"date-desc"})}>Filter zurücksetzen</Button>
+            ? <Button onClick={() => setF(defaultFilters)}>Filter zurücksetzen</Button>
             : <Button onClick={create}><Plus /> Ergebnis erfassen</Button>}
         </Card>
       )}
       <ResultsTransferActions
         onJsonExport={() =>
           download(
-            serializeBackup(results, handlers, dogs),
+            serializeBackup(allResults, handlers, dogs),
             `dogsports-backup-${new Date().toISOString().slice(0, 10)}.json`,
             "application/json",
           )
@@ -1087,42 +885,56 @@ function additionalResultSummary(result: CompetitionResult) {
     return `1000 m: ${fmt(result.crossCountry?.timeSeconds ?? null)} s / ${fmt(result.crossCountry?.distanceMeters ?? null, 1)} m · Wert ${fmt(normalizedCrossCountryTime(result))}${result.crossCountry?.falseStart ? " · Frühstart" : ""}`;
   return "–";
 }
-function Editor({
-  previousPage,
-  nextPage,
-  initial,
-  close,
-  onChange,
-  handlers,
-  dogs,
-  results,
-  manageProfiles,
-  share,
-}: {
+interface EditorProps {
   previousPage: () => void;
   nextPage: () => void;
-  initial: CompetitionResult;
+  initial?: CompetitionResult;
+  sport: SportModule;
   close: () => void;
-  onChange: (result: CompetitionResult) => void;
   handlers: HandlerProfile[];
   dogs: DogProfile[];
   results: CompetitionResult[];
   manageProfiles: () => void;
   share: (r: CompetitionResult) => void;
+}
+
+// The active step belongs to the screen. Only the draft and its input state
+// are replaced when the user changes sport in the middle of the wizard.
+function Editor(props: EditorProps) {
+  const [step, setStepState] = useState<ResultFormStep>(() =>
+    loadResultFormStep(props.initial?.id ?? loadNewResultForm(props.sport).id),
+  );
+  return <EditorForm key={props.sport} {...props} step={step} setStepState={setStepState} />;
+}
+
+function EditorForm({
+  step,
+  setStepState,
+  previousPage,
+  nextPage,
+  initial,
+  sport,
+  close,
+  handlers,
+  dogs,
+  results,
+  manageProfiles,
+  share,
+}: EditorProps & {
+  step: ResultFormStep;
+  setStepState: (step: ResultFormStep) => void;
 }) {
   const [form, setFormState] = useState(() => {
-      const profile = handlers.find((item) => item.id === initial.handlerId);
+      const entry = initial ?? loadNewResultForm(sport);
+      const profile = handlers.find((item) => item.id === entry.handlerId);
       return profile
         ? {
-            ...initial,
-            handlerBirthDate: initial.handlerBirthDate || profile.birthDate,
-            handlerGender: initial.handlerGender || profile.gender,
+            ...entry,
+            handlerBirthDate: entry.handlerBirthDate || profile.birthDate,
+            handlerGender: entry.handlerGender || profile.gender,
           }
-        : initial;
+        : entry;
     }),
-    [step, setStepState] = useState<ResultFormStep>(() =>
-      loadResultFormStep(initial.id),
-    ),
     [stepDirection, setStepDirection] = useState<"forward" | "backward">(
       "forward",
     ),
@@ -1147,7 +959,7 @@ function Editor({
   };
   const persistLocalDraft = (value: CompetitionResult) => {
     try {
-      localStorage.setItem(RESULT_FORM_DRAFT_KEY, JSON.stringify(value));
+      localStorage.setItem(draftKey(sportForClass(value.className)), JSON.stringify(value));
     } catch {
       // IndexedDB remains available for explicitly saved drafts. A blocked
       // localStorage must not make the editor unusable.
@@ -1177,8 +989,7 @@ function Editor({
   }, [form]);
   useEffect(() => {
     formRef.current = form;
-    onChange(form);
-  }, [form, onChange]);
+  }, [form]);
   useEffect(() => {
     stepRef.current = step;
     saveResultFormStep(form.id, step);
@@ -1194,13 +1005,12 @@ function Editor({
   const startWithEmptyForm = () => {
     formUndo.invalidate();
     clearResultFormStep(formRef.current.id);
-    const next = resetResultForm();
+    const next = resetResultForm(localStorage, { sport });
     formRef.current = next;
     stepRef.current = 1;
     setStepDirection("backward");
     setFormState(next);
     setStepState(1);
-    onChange(next);
     saveResultFormStep(next.id, 1);
   };
   const clearCurrentInputs = () => {
@@ -1295,7 +1105,6 @@ function Editor({
     <form onSubmit={submit} className="space-y-5">
       <div className="result-entry-header">
         <div>
-          <p className="eyebrow text-teal">THS · PERFORMANCE TRACKER</p>
           <h2>Ergebnis erfassen</h2>
           {persisted && <p className="text-sm text-muted">Du bearbeitest einen gespeicherten Eintrag. Für ein neues Ergebnis wähle „Eingaben löschen“. Der gespeicherte Eintrag bleibt erhalten.</p>}
         </div>
@@ -1398,6 +1207,10 @@ function Editor({
                   value={form.className}
                   onChange={(e) => {
                     const className = e.target.value as CompetitionResult["className"];
+                    if (isIbgh(className)) {
+                      setForm({ ...form, className });
+                      return;
+                    }
                     const previousDetails = form.hurdles.faultDetails ?? [];
                     const faultDetails = previousDetails.filter((detail) =>
                       isValidHurdleFaultDetail(detail, hurdleReferenceClass(className)),
@@ -1418,7 +1231,7 @@ function Editor({
                     });
                   }}
                 >
-                  {COMPETITION_CLASSES.map((value) => (
+                  {classesForSport(sport).map((value) => (
                     <option value={value} key={value}>{CLASS_LABELS[value]}</option>
                   ))}
                 </select>
@@ -1493,7 +1306,7 @@ function Editor({
             <Save aria-hidden="true" /> {isSaving ? "Wird gespeichert …" : "Ergebnis speichern"}
           </Button>
         )}
-        {step === 3 ? <Button type="submit" value="share" variant="secondary" disabled={isSaving || !score.complete}><Share2 size={18} /> Speichern & im Verein teilen</Button> : null}
+        {step === 3 && sport === "ths" ? <Button type="submit" value="share" variant="secondary" disabled={isSaving || !score.complete}><Share2 size={18} /> Speichern & im Verein teilen</Button> : null}
         {persisted ? (
           <HoldToConfirmButton
             key={form.id}
@@ -1539,6 +1352,24 @@ function PerformanceFields({
   form: CompetitionResult;
   setForm: ResultSetter;
 }) {
+  if (isIbgh(form.className)) {
+    return (
+      <Card>
+        <h3>Leistungsdaten</h3>
+        <Field label={`Gesamtpunkte · 0 bis ${IBGH_MAX_POINTS} Punkte`}>
+          <LocaleNumberInput
+            key={form.id}
+            value={form.ibghPoints ?? null}
+            placeholder="0,0"
+            max={IBGH_MAX_POINTS}
+            maxFractionDigits={2}
+            onValueChange={(ibghPoints) => setForm({ ...form, ibghPoints })}
+          />
+        </Field>
+        <p className="mt-2 text-sm text-muted">Trage die Punkte aus deiner Prüfung ein. Übungsbewertungen aus dem Richter werden nicht übernommen.</p>
+      </Card>
+    );
+  }
   const normalized = normalizedCrossCountryTime(form);
   if (form.className === "VDH-HL") {
     return (
@@ -1656,6 +1487,7 @@ function StandardRunFields({
   form: CompetitionResult;
   setForm: ResultSetter;
 }) {
+  if (isIbgh(form.className)) return null;
   const labels = { hurdles: "Hürdenlauf", slalom: "Slalomlauf", obstacle: "Hindernislauf" } as const;
   const run = form[runKey];
   const details = run.faultDetails ?? [];
@@ -1832,6 +1664,7 @@ const METRICS = {
 };
 type MetricKey = keyof typeof METRICS;
 const metricKeysForClass = (className: CompetitionResult["className"]): MetricKey[] => {
+  if (isIbgh(className)) return ["total"];
   if (className === "VDH-HL")
     return ["total", "obstacle", "obstacleFaults", "obstacle2", "obstacle2Faults"];
   if (className === "VDH-S-VK")
@@ -1840,12 +1673,17 @@ const metricKeysForClass = (className: CompetitionResult["className"]): MetricKe
     return ["total", "hurdles", "hurdleFaults", "slalom", "slalomFaults", "obstacle", "obstacleFaults"];
   return ["total", "obedience", "hurdles", "hurdleFaults", "slalom", "slalomFaults", "obstacle", "obstacleFaults"];
 };
-function Statistics({ results }: { results: CompetitionResult[] }) {
-  const [metric, setMetric] = useState<MetricKey>("total"),
-    [stage, setStage] = useState<CompetitionResult["className"]>("FCI-VK3"),
-    [period, setPeriod] = useState("all"),
-    [today] = useState(() => Date.now()),
-    definition = METRICS[metric],
+function Statistics({ results, sport }: { results: CompetitionResult[]; sport: SportModule }) {
+  const [stages, setStages] = useState<Partial<Record<SportModule, CompetitionResult["className"]>>>({});
+  const [thsMetric, setThsMetric] = useState<MetricKey>("total");
+  const [period, setPeriod] = useState("all");
+  const [today] = useState(() => Date.now());
+  const complete = useMemo(() => results.filter(r => calculateScore(r).complete)
+    .sort((a, b) => a.date.localeCompare(b.date) ||
+      a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)), [results]);
+  const stage = stages[sport] ?? complete.at(-1)?.className ?? classesForSport(sport)[0];
+  const metric = sport === "ths" ? thsMetric : "total";
+  const definition = METRICS[metric],
     direction = metric === "total" && isTimeResult(stage)
       ? "lower" as Direction
       : definition.direction,
@@ -1856,23 +1694,15 @@ function Statistics({ results }: { results: CompetitionResult[] }) {
       period === "all"
         ? null
         : new Date(today - Number(period) * 24 * 3600 * 1000),
-    filtered = results
-      .filter((r) => calculateScore(r).complete)
-      .filter((r) => r.className === stage)
-      .filter((r) => !cutoff || new Date(r.date) >= cutoff)
-      .sort(
-        (a, b) =>
-          a.date.localeCompare(b.date) ||
-          a.createdAt.localeCompare(b.createdAt) ||
-          a.id.localeCompare(b.id),
-      ),
+    filtered = complete.filter(r => r.className === stage && (!cutoff || new Date(r.date) >= cutoff)),
     values = filtered
       .map(definition.get)
       .filter((v): v is number => v !== null),
     stats = calculateStatistics(
       values,
       direction,
-      "limits" in definition ? definition.limits : undefined,
+      isIbgh(stage) ? { min: 0, max: IBGH_MAX_POINTS }
+        : "limits" in definition ? definition.limits : undefined,
     ),
     data = filtered
       .map((r) => ({
@@ -1889,13 +1719,13 @@ function Statistics({ results }: { results: CompetitionResult[] }) {
     });
   return (
     <>
-      <Title text="Statistik THS" />
+      <Title text="Statistik" />
       <Card className="statistics-filters grid grid-cols-2 gap-2 md:grid-cols-3">
         <select
           className="control"
           aria-label="Kennzahl"
           value={metric}
-          onChange={(e) => setMetric(e.target.value as MetricKey)}
+          onChange={(e) => setThsMetric(e.target.value as MetricKey)}
         >
           {metricKeysForClass(stage).map((key) => (
             <option value={key} key={key}>
@@ -1908,11 +1738,11 @@ function Statistics({ results }: { results: CompetitionResult[] }) {
           aria-label="Disziplin"
           value={stage}
           onChange={(e) => {
-            setStage(e.target.value as typeof stage);
-            setMetric("total");
+            setStages({ ...stages, [sport]: e.target.value as typeof stage });
+            if (sport === "ths") setThsMetric("total");
           }}
         >
-          {COMPETITION_CLASSES.map((value) => (
+          {classesForSport(sport).map((value) => (
             <option value={value} key={value}>{CLASS_LABELS[value]}</option>
           ))}
         </select>
@@ -1928,7 +1758,7 @@ function Statistics({ results }: { results: CompetitionResult[] }) {
           <option value="365">Letztes Jahr</option>
         </select>
       </Card>
-      <Hint text="Statistiken vergleichen ausschließlich Ergebnisse derselben Disziplin. Dadurch werden Punktewertungen und HL-Gesamtzeiten nicht vermischt." />
+      <Hint text="Statistiken vergleichen ausschließlich vollständige Ergebnisse derselben Prüfungsstufe." />
       <Card>
         <h3>{metricLabel}</h3>
         {data.length ? (
@@ -2040,7 +1870,7 @@ function ResultCard({
         </div>
         <Status score={s} />
       </Card>
-    </button>{s.complete ? <Button type="button" size="sm" variant="secondary" onClick={onShare}><Share2 size={16} /> Im Verein teilen</Button> : null}</div>
+    </button>{s.complete && !isIbgh(result.className) ? <Button type="button" size="sm" variant="secondary" onClick={onShare}><Share2 size={16} /> Im Verein teilen</Button> : null}</div>
   );
 }
 function Status({ score }: { score: ReturnType<typeof calculateScore> }) {

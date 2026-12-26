@@ -1,8 +1,8 @@
 # Personalisierung, Einladungen und Kennungen
 
-## Dashboard
+## Sportarten
 
-Die App-Einstellungen zeigen oberhalb der Darstellung eine Auswahl für THS/IBGH. Sie steuert die Modulkacheln auf der Startseite. Standard ist alles sichtbar; „Alle Module anzeigen“ setzt Ausblendungen zurück. Auch alle Module dürfen ausgeblendet werden; eine sichtbare Schaltfläche führt dann zurück zur Konfiguration. Fachliche Daten werden nicht gelöscht und Modulnavigation innerhalb einer bereits geöffneten Ansicht bleibt verfügbar.
+Die Einstellungen steuern die Sportauswahl für Richter, Erstellen und Ergebnisse einschließlich Statistik. Standardmäßig sind THS und IBGH aktiv. Bei einer einzigen sichtbaren Sportart verwendet die App diese automatisch. „Alle Sportarten anzeigen“ hebt die Ausblendung auf. Wenn beide ausgeblendet sind, ist diese Aktion auch in den betroffenen Tabs verfügbar. Home, Profil und gespeicherte Daten bleiben erhalten.
 
 Ausblendungen liegen kontogebunden auf dem jeweiligen Gerät unter `dogsports-hidden-modules-v1:<auth-user-id>`. Gespeichert werden ausgeschlossene Module statt einer Positivliste, damit später neue Module standardmäßig sichtbar sind. Beschädigter oder gesperrter Speicher blockiert die App nicht; ein fehlgeschlagenes Schreiben wird angezeigt. Keine Cloud-Synchronisation dieser Einstellung. Maßgeblich: `src/domain/dashboardPreferences.ts`, `ThemeSettings.tsx`, `App.tsx`.
 

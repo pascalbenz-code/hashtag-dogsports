@@ -22,6 +22,7 @@ import {
 import {
   CLASS_LABELS,
   COMPETITION_CLASSES,
+  isIbgh,
   hurdleReferenceClass,
   normalizedCrossCountryTime,
 } from "../domain/disciplines";
@@ -110,6 +111,7 @@ export function parseBackup(text: string): Backup {
       ![undefined, "", "male", "female"].includes(r.handlerGender) ||
       ![undefined, "Vereinsprüfung", "Kreismeisterschaft", "Verbandsmeisterschaft", "dhv Deutsche Meisterschaft", "VDH Deutsche Meisterschaft"].includes(r.competitionType) ||
       !isNullableNumber(r.obedience) ||
+      (r.ibghPoints !== undefined && !isNullableNumber(r.ibghPoints)) ||
       ![r.hurdlesLeash, r.slalomLeash, r.obstacleLeash, r.obstacle2Leash].every(optionalLeash) ||
       (r.obstacle2 !== undefined && !isRun(r.obstacle2)) ||
       (r.crossCountry !== undefined && (!isRecord(r.crossCountry) ||
@@ -122,11 +124,15 @@ export function parseBackup(text: string): Backup {
       !isRun(r.obstacle)
     )
       throw new Error("Mindestens ein Datensatz hat ein ungültiges Schema.");
+    const level = r.className;
+    if (isIbgh(level) && [r.hurdles, r.slalom, r.obstacle, r.obstacle2].some(run =>
+      run && (run.time !== null || run.faults !== null || run.faultDetails?.length)
+    )) throw new Error("Ein IBGH-Datensatz enthält unerwartete Laufdaten.");
     if (
-      r.hurdles.faultDetails !== undefined &&
+      !isIbgh(level) && r.hurdles.faultDetails !== undefined &&
       (!Array.isArray(r.hurdles.faultDetails) ||
         !r.hurdles.faultDetails.every((detail) =>
-          isValidHurdleFaultDetail(detail, hurdleReferenceClass(r.className)),
+          isValidHurdleFaultDetail(detail, hurdleReferenceClass(level)),
         ))
     )
       throw new Error(
@@ -279,7 +285,7 @@ export function toCsv(results: CompetitionResult[]) {
           num(r.crossCountry?.timeSeconds ?? null),
           num(r.crossCountry?.distanceMeters ?? null),
           num(normalizedCrossCountryTime(r)),
-          r.crossCountry?.falseStart ? "Ja" : "Nein",
+          isIbgh(r.className) ? "" : r.crossCountry?.falseStart ? "Ja" : "Nein",
           num(calculateScore(r).total),
           validateResult(r).length ? "Entwurf" : "Vollständig",
           r.createdAt,

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { ClipboardList, House, Plus, Scale, UserRound } from "lucide-react";
-import { PRIMARY_TABS, type PrimaryTab, type SportModule } from "../domain/appNavigation";
+import { PRIMARY_TABS, type PrimaryTab } from "../domain/appNavigation";
 
 const destinations = {
   dashboard: { icon: House, label: "Home" },
@@ -10,15 +10,14 @@ const destinations = {
   profiles: { icon: UserRound, label: "Profil" },
 };
 
-export function ModuleNavigation({ sportModule, active, onNavigate }: {
-  sportModule: SportModule | null;
+export function ModuleNavigation({ active, onNavigate }: {
   active: PrimaryTab;
   onNavigate: (tab: PrimaryTab) => void;
 }) {
   return (
     <nav
       className="module-nav"
-      aria-label={sportModule ? `Navigation ${sportModule.toUpperCase()}` : "Navigation"}
+      aria-label="Navigation"
       style={{ "--active-index": PRIMARY_TABS.indexOf(active) } as CSSProperties}
     >
       <div className="module-nav-track">
