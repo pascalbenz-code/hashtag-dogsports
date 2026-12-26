@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, afterAll, it, expect } from "vitest";
+import { IBGH_LEVELS } from "../domain/types";
 const pg = new PGlite();
 const alice = "11111111-1111-4111-8111-111111111111";
 const bob = "22222222-2222-4222-8222-222222222222";
@@ -35,6 +36,7 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await pg.exec(readFileSync("supabase/migrations/20261226184306_allow_ibgh_club_posts.sql", "utf8"));
 }, 30000);
 afterAll(() => pg.close());
 async function asUser<T>(id: string, fn: () => Promise<T>) {
@@ -101,12 +103,52 @@ it("members see shared posts but cannot change or remove another member’s post
     ).rejects.toThrow(/permission denied/);
   });
 });
-it("nonmembers cannot publish, even with their own identity", async () => {
+function insertPost(userId: string, level: string, total: number | null, resultId: string) {
+  return pg.query(
+    `insert into public.dogsports_club_posts
+       (club_id,user_id,result_id,author_name,dog_name,event_name,result_date,discipline,total,source_updated_at)
+     values ($1,$2,$3,'Name','Dog','Event','2026-11-09',$4,$5,now())`,
+    [club, userId, resultId, level, total],
+  );
+}
+
+it.each(IBGH_LEVELS)("accepts 0 to 100 for %s alongside existing THS posts", async (level) => {
+  await asUser(alice, async () => {
+    for (const total of [0, 94.5, 100]) await insertPost(alice, level, total, `ibgh-${total}`);
+    await pg.exec(`set local request.jwt.claim.sub='${bob}'`);
+    const feed = await pg.query(
+      "select discipline, total::float8 as total from public.dogsports_club_posts order by total",
+    );
+    expect(feed.rows).toEqual([
+      { discipline: level, total: 0 },
+      { discipline: level, total: 94.5 },
+      { discipline: level, total: 100 },
+      { discipline: "FCI-VK3", total: 278.52 },
+    ]);
+  });
+  for (const value of [-0.01, 100.01]) {
+    await asUser(alice, async () => {
+      await expect(insertPost(alice, level, value, "bad")).rejects.toThrow(/ibgh_total_check/);
+    });
+  }
+});
+
+it("still rejects unknown disciplines, missing scores and duplicate IBGH posts", async () => {
+  await asUser(alice, async () => {
+    await expect(insertPost(alice, "FCI-IBGH4", 50, "bad")).rejects.toThrow(/discipline_check/);
+  });
+  await asUser(alice, async () => {
+    await expect(insertPost(alice, "FCI-IBGH1", null, "draft")).rejects.toThrow(/not-null/);
+  });
+  await asUser(alice, async () => {
+    await insertPost(alice, "FCI-IBGH2", 90, "same");
+    await expect(insertPost(alice, "FCI-IBGH2", 90, "same")).rejects.toThrow(/unique/);
+  });
+});
+
+it.each(["FCI-VK1", "FCI-IBGH2"])("rejects %s posts from nonmembers", async (level) => {
   await asUser(outsider, async () => {
-    await expect(
-      pg.exec(`insert into public.dogsports_club_posts(club_id,user_id,result_id,author_name,dog_name,event_name,result_date,discipline,total,source_updated_at)
-      values('${club}','${outsider}','r','Name','Dog','Event','2026-11-09','FCI-VK1',200,now())`),
-    ).rejects.toThrow(/row-level security/);
+    await expect(insertPost(outsider, level, 95, "r")).rejects.toThrow(/row-level security/);
   });
 });
 it("leaving removes own posts without touching private records or other members", async () => {
@@ -139,10 +181,9 @@ it("anonymous users cannot access community tables or create clubs", async () =>
     }
   }
 });
-it("creates one notification per post, excludes own actions and outsiders, removes withdrawn events", async () => {
+it.each(["FCI-VK1", ...IBGH_LEVELS])("notifies only other members of %s posts until withdrawal", async level => {
   await asUser(bob, async () => {
-    await pg.exec(`insert into public.dogsports_club_posts(club_id,user_id,result_id,author_name,dog_name,event_name,result_date,discipline,total,source_updated_at)
-      values('${club}','${bob}','notify','Bob','Dog','Event','2026-11-09','FCI-VK1',260,now())`);
+    await insertPost(bob, level, level === "FCI-VK1" ? 260 : 96, "notify");
     expect(
       (await pg.query("select * from public.dogsports_community_events")).rows,
     ).toHaveLength(0);
@@ -152,6 +193,7 @@ it("creates one notification per post, excludes own actions and outsiders, remov
         .rows,
     ).toEqual([{ kind: "post_created" }]);
     await pg.exec(`set local request.jwt.claim.sub='${outsider}'`);
+    expect((await pg.query("select * from public.dogsports_club_posts")).rows).toHaveLength(0);
     expect(
       (await pg.query("select * from public.dogsports_community_events")).rows,
     ).toHaveLength(0);

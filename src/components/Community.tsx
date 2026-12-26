@@ -8,7 +8,7 @@ import { InviteFriendsButton } from './InviteFriendsButton';
 import * as api from "../data/community";
 import type { Club, ClubPost } from "../domain/community";
 import { calculateScore } from "../domain/scoring";
-import { CLASS_LABELS, isIbgh, isTimeResult } from "../domain/disciplines";
+import { CLASS_LABELS, isTimeResult } from "../domain/disciplines";
 import type { CompetitionResult } from "../domain/types";
 
 const date = (value: string) =>
@@ -52,7 +52,7 @@ export function Community({
   const complete = useMemo(
     () =>
       results
-        .filter((r) => !isIbgh(r.className) && calculateScore(r).complete)
+        .filter((r) => calculateScore(r).complete)
         .sort((a, b) => b.date.localeCompare(a.date)),
     [results],
   );
@@ -551,14 +551,14 @@ export function Community({
                       <option value="">Bitte auswählen</option>
                       {complete.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {date(r.date)} · {r.event} · {r.dog}
+                          {CLASS_LABELS[r.className]} · {date(r.date)} · {r.event} · {r.dog}
                         </option>
                       ))}
                     </select>
                   </label>
                   {!complete.length ? (
                     <p>
-                      Im Vereinsfeed kannst du vollständige THS-Ergebnisse teilen.
+                      Im Vereinsfeed kannst du vollständige Ergebnisse aus THS und IBGH teilen.
                     </p>
                   ) : null}
                   {chosen ? (

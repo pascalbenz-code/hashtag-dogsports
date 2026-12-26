@@ -73,7 +73,23 @@ describe("manually recorded IBGH totals", () => {
     expect(ids).toEqual(new Set(["1", "ibgh", "second"]));
   });
 
-  it("does not submit an unsupported discipline to club_posts", () => {
-    expect(() => resultPublication(ibgh)).toThrow(/THS/);
+  it.each(IBGH_LEVELS)("publishes only the club summary for %s", className => {
+    for (const ibghPoints of [0, 94.5, 100]) {
+      const result = { ...ibgh, className, ibghPoints, handlerBirthDate: "1990-02-01", notes: "privat" };
+      expect(resultPublication(result)).toEqual({
+        result_id: result.id, author_name: result.handler, dog_name: result.dog,
+        event_name: result.event, result_date: result.date, discipline: className,
+        total: ibghPoints, source_updated_at: result.updatedAt,
+      });
+    }
+  });
+
+  it("keeps incomplete or out-of-range IBGH results out of the feed", () => {
+    for (const fields of [
+      { event: "" }, { handlerId: "" }, { dogId: "" }, { ibghPoints: null },
+      { ibghPoints: -0.01 }, { ibghPoints: 100.01 },
+    ]) {
+      expect(() => resultPublication({ ...ibgh, ...fields })).toThrow(/vollständige/);
+    }
   });
 });

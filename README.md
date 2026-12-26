@@ -71,7 +71,7 @@ src/
 
 **Home** zeigt Beiträge aus deinen Vereinen. In **Richter**, **Erstellen** und **Ergebnisse** wechselst du zwischen THS und IBGH, ohne den Tab zu verlassen. Unter **Ergebnisse** findest du die Liste, die persönliche Übersicht und die Statistik. Die Sportauswahl lässt sich in den Einstellungen anpassen.
 
-Bei FCI-IBGH1/2/3 trägst du die erreichte Gesamtpunktzahl manuell ein. Die App speichert Entwürfe getrennt nach Sportart. JSON-Backups umfassen beide Sportarten und Profile, der CSV-Export enthält die gewählte Sportart. Im Vereinsfeed können derzeit nur vollständige THS-Ergebnisse geteilt werden.
+Bei FCI-IBGH1/2/3 trägst du die erreichte Gesamtpunktzahl manuell ein. Die App speichert Entwürfe getrennt nach Sportart. JSON-Backups umfassen beide Sportarten und Profile, der CSV-Export enthält die gewählte Sportart. Im Vereinsfeed kannst du vollständige THS- und IBGH-Ergebnisse teilen. Wähle den Verein und bestätige die Veröffentlichung. Entwürfe, Notizen und Richterübungen bleiben privat.
 
 Die Digitalen Leistungsrichter VDH-VK und FCI-IBGH liegen als interaktive Entwürfe mit konfigurierbaren Unteraufgaben, Detailabzügen und automatischen Wertungen vor. FCI-IBGH3 unterstützt zusätzlich fünf vorgeschriebene Übungsreihenfolgen.
 

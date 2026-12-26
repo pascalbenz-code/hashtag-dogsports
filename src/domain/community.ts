@@ -1,5 +1,4 @@
 import type { CompetitionResult } from "./types";
-import { isIbgh } from "./disciplines";
 import { calculateScore } from "./scoring";
 
 export interface Club {
@@ -33,9 +32,6 @@ export interface ClubPost {
 }
 /** Explicit allowlist: never publish birth dates, membership numbers, LU data or private notes. */
 export function resultPublication(result: CompetitionResult) {
-  // The club_posts discipline constraint currently accepts THS only.
-  if (isIbgh(result.className))
-    throw new Error("Im Vereinsfeed können derzeit nur THS-Ergebnisse geteilt werden.");
   const score = calculateScore(result);
   if (!score.complete || score.total === null)
     throw new Error("Nur vollständige Ergebnisse können geteilt werden.");

@@ -67,8 +67,11 @@ try{
    }
    if(table==='dogsports_club_posts'){
     if(method==='POST' && failNextShare){failNextShare=false;return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'Offline test',code:'TEST_OFFLINE'})});}
-    if(method==='POST')testPosts=[{...route.request().postDataJSON(),id:'test-post',created_at:new Date().toISOString()}];
-    if(method==='DELETE')testPosts=[];
+    if(method==='POST'){
+     const post=route.request().postDataJSON();
+     testPosts.unshift({...post,id:'test-post-'+post.result_id,created_at:new Date().toISOString()});
+    }
+    if(method==='DELETE')testPosts=testPosts.filter(post=>'eq.'+post.id!==url.searchParams.get('id'));
     return json(method==='GET'?testPosts:[]);
    }
    if(url.pathname.startsWith('/rest/v1/'))return route.fulfill({status:200,contentType:'application/json',body:'[]'});
@@ -549,6 +552,70 @@ try{
  await action('Rückgängig').click();
  await removeDog.waitFor();
  console.log('HOLD_RESULT_TOUCH_AND_PROFILE_PROTECTION_OK');
+
+ // Test the three sharing paths against one mixed feed with the original THS post.
+ const emptyRun={time:null,faults:null};
+ const ibgh=(level,points,id)=>({
+  ...result,id,className:'FCI-IBGH'+level,event:'Prüfung '+id,ibghPoints:points,
+  obedience:null,hurdles:emptyRun,slalom:emptyRun,obstacle:emptyRun,notes:'Private Notiz',
+ });
+ await action('Ergebnisse').click();
+ await choose('IBGH');
+ await uploadBackup({app:'#Dogsports',version:3,results:[
+  ibgh(1,0,'eins'),ibgh(2,100,'zwei'),ibgh(3,94.5,'drei'),ibgh(1,null,'entwurf'),
+  {...result,id:'other-ths'},
+ ]});
+ await finishImport(/5 neu/);
+ await page.getByText('4 Datensätze',{exact:true}).waitFor();
+ assert.equal(await action('Im Verein teilen').count(),3,'Draft must have no sharing action');
+ const ibghCard=id=>page.locator('button[data-swipe-card]').filter({hasText:'Prüfung '+id});
+ const confirmShare=async (label,points)=>{
+  await shareDialog.getByText(label,{exact:false}).waitFor();
+  await shareDialog.getByText(points,{exact:true}).waitFor();
+  await shareDialog.getByRole('button',{name:'Jetzt teilen'}).click();
+  await shareDialog.getByRole('button',{name:'Fertig'}).click();
+ };
+ await ibghCard('drei').click();
+ await action('Schritt 3 von 3: Leistungsdaten').click();
+ await action('Speichern & im Verein teilen').click();
+ await shareDialog.waitFor();
+ assert.equal(testPosts.length,1,'Save must wait for consent before publishing');
+ await confirmShare('FCI-IBGH3','94,5 Punkte');
+ await action('Ergebnisse').click();
+ await ibghCard('zwei').locator('..').getByRole('button',{name:'Im Verein teilen'}).click();
+ await confirmShare('FCI-IBGH2','100 Punkte');
+ await page.setViewportSize({width:1280,height:900});
+ const ibghRow=id=>page.getByRole('row',{name:'Prüfung '+id+' bearbeiten',exact:true});
+ await ibghRow('eins').getByRole('button',{name:'Im Verein teilen'}).click();
+ await shareDialog.getByText('0 Punkte',{exact:true}).waitFor();
+ await shareDialog.getByRole('button',{name:'Abbrechen'}).click();
+ assert.equal(await ibghRow('entwurf').getByRole('button',{name:'Im Verein teilen'}).count(),0);
+ assert.equal(testPosts.length,3);
+ await page.setViewportSize({width:390,height:844});
+ await action('Home').click();
+ await page.getByText('Ergebnis im Verein teilen',{exact:true}).click();
+ await page.getByLabel('Verein',{exact:true}).selectOption(communityClub.id);
+ const selection=page.getByLabel('Vollständiges Ergebnis',{exact:true});
+ const choices=await selection.locator('option').allTextContents();
+ for(const name of ['VDH-VK3','FCI-IBGH1','FCI-IBGH2','FCI-IBGH3'])
+  assert(choices.some(choice=>choice.includes(name)));
+ assert(!choices.some(choice=>choice.includes('entwurf')));
+ await selection.selectOption('eins');
+ assert(await action('Im Vereinsfeed veröffentlichen').isDisabled());
+ await page.getByRole('checkbox').check();
+ await action('Im Vereinsfeed veröffentlichen').click();
+ await page.locator('.feed-post').getByText('0 Punkte',{exact:true}).waitFor();
+ assert.deepEqual(testPosts.map(p=>[p.discipline,p.total]),[
+  ['FCI-IBGH1',0],['FCI-IBGH2',100],['FCI-IBGH3',94.5],['FCI-VK3',278.52],
+ ]);
+ assert(!JSON.stringify(testPosts).includes('Private Notiz'));
+ assert(!testPosts.some(p=>'ibghPoints' in p || 'handlerBirthDate' in p || 'notes' in p));
+ await page.reload();
+ await page.locator('.feed-post').getByText('94,5 Punkte',{exact:true}).waitFor();
+ assert.equal(await page.locator('.feed-post').count(),4);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+ await page.screenshot({path:'/tmp/dogsports-mixed-feed.png',fullPage:true});
+ console.log('IBGH_ALL_SHARING_PATHS_AND_MIXED_FEED_OK');
 
  violations.push(...await page.evaluate(()=>window.__cspViolations));
  console.log('CSP',JSON.stringify(violations));

@@ -22,6 +22,8 @@ Stand nach der Modulfusion, Branch `feature/ui-ux-modernization`. Die konkrete P
 
 ## Letzte relevante Änderungen
 
+Vollständige IBGH-Ergebnisse lassen sich nach Bestätigung aus dem Vereinsfeed, der Ergebnisübersicht, der Liste oder beim Speichern teilen. Die Supabase-Migration `20261226184306_allow_ibgh_club_posts.sql` wurde angewendet. Sie erlaubt FCI-IBGH1/2/3 mit 0 bis 100 Punkten. Bereits gespeicherte Ergebnisse werden durch die Migration nicht veröffentlicht.
+
 Die Modulfusion ersetzt die früheren Modulkacheln durch eine Sportauswahl im aktuellen Tab. Die Kopfzeile zeigt #Dogsports und nur für Benachrichtigungen, Cloud und Einstellungen einen Zurück-Pfeil. Die Prüfung umfasst 401 Tests in 47 Dateien, Lint, Produktionsbuild und beide Chromium-Tests mit simulierten Cloud-Daten. Der Test für den Editor prüft zusätzlich zu den 20 THS-Neuanlagen und Änderungen den Sportwechsel im Formular, getrennte Entwürfe und die IBGH-Statistik nach dem Speichern.
 
 2026-11-16: Modulauswahl verwendet die beiden unveränderten PNG-Originalgrafiken aus dem bereitgestellten Archiv als nebeneinander liegende THS-/IBGH-Buttons. Kopfzeilen innerhalb der Module zeigen nur den Modulnamen; die bisherigen zusätzlichen Tabtitel entfallen. Beide Bilder sind im PWA-Precache enthalten. Keine Datenmigration oder fachliche Änderung. Browser-Harnesses verwenden zugängliche Buttonnamen statt des früheren Kacheltexts; der Security-Harness prüft zusätzlich Bildladen, Seitenverhältnis und Anordnung bei 320/390/640/1280 Pixeln sowie die Kopfzeilen aller fünf Tabs beider Module. Geprüft: 373 Tests in 45 Testdateien, Lint, Produktions-Build und vollständiger Security-Browser-Harness erfolgreich; keine CSP-/Laufzeitfehler im erfolgreichen Durchlauf. Mobile/Desktop- und Hell-/Dunkel-Ansichten visuell geprüft. Ein einmaliger Timeout beim Antippen einer Ergebniskarte nach Rückwärtswischen trat im ersten Browserdurchlauf auf; im erneuten vollständigen Durchlauf war er nicht reproduzierbar, die Wischlogik wurde nicht geändert.
@@ -64,7 +66,6 @@ Die aktuelle Prüfung nach Integration des Security-Audits umfasst 38 Testdateie
 
 Keine reproduzierbaren Laufzeitfehler sind für den dokumentierten Stand bekannt. Folgende funktionale Grenzen sind verifiziert:
 
-- Die Datenbank erlaubt Vereinsbeiträge zu THS-Ergebnissen. IBGH-Einträge bleiben privat.
 - Leistungsrichter-Sitzungen werden weder gespeichert noch Profilen/Ergebnissen zugeordnet und stellen kein offizielles Prüfungsergebnis dar.
 - IFH wurde absichtlich vollständig entfernt. `VITE_MAPTILER_KEY` in `.env.example` ist ungenutzt.
 - Apple-Anmeldung ist nicht implementiert.
@@ -79,11 +80,10 @@ Priorisiert, aber nicht automatisch autorisiert:
 
 1. Aktuellen Branch prüfen und bewusst nach `main` mergen; Produktion danach erneut testen.
 2. Fachliche Primärdokumente versionieren oder extern eindeutig referenzieren und Regel-Metadaten ergänzen.
-3. Bei Bedarf die Freigabe von IBGH-Ergebnissen im Vereinsfeed klären.
-4. Leistungsrichter-Persistenz und Übernahme in Ergebnisse nur nach geklärtem fachlichem Status entwerfen.
-5. `App.tsx` schrittweise in Screens/Feature-Module zerlegen; Navigation und Berechnungen unverändert lassen.
-6. Veraltete README-Aussagen mit dieser Dokumentation abgleichen.
-7. Ungenutzte MapTiler-Konfiguration nach Bestätigung entfernen.
+3. Leistungsrichter-Persistenz und Übernahme in Ergebnisse nur nach geklärtem fachlichem Status entwerfen.
+4. `App.tsx` schrittweise in Screens/Feature-Module zerlegen; Navigation und Berechnungen unverändert lassen.
+5. Veraltete README-Aussagen mit dieser Dokumentation abgleichen.
+6. Ungenutzte MapTiler-Konfiguration nach Bestätigung entfernen.
 
 IFH, GPS/Karten und Apple OAuth sind keine aktiven Aufgaben. Sie benötigen einen neuen ausdrücklichen Auftrag.
 

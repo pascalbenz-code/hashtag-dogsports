@@ -826,7 +826,7 @@ function Results({
                   {sport === "ths" && <td><Qualis list={s.qualifications} /></td>}
                   <td>
                     <Status score={s} />
-                    {s.complete && sport === "ths" && (
+                    {s.complete && (
                       <Button size="sm" variant="secondary" onClick={e => { e.stopPropagation(); share(r); }}
                         onKeyDown={e => e.stopPropagation()}><Share2 size={16} /> Im Verein teilen</Button>
                     )}
@@ -1306,7 +1306,11 @@ function EditorForm({
             <Save aria-hidden="true" /> {isSaving ? "Wird gespeichert …" : "Ergebnis speichern"}
           </Button>
         )}
-        {step === 3 && sport === "ths" ? <Button type="submit" value="share" variant="secondary" disabled={isSaving || !score.complete}><Share2 size={18} /> Speichern & im Verein teilen</Button> : null}
+        {step === 3 && (
+          <Button type="submit" value="share" variant="secondary" disabled={isSaving || !score.complete}>
+            <Share2 size={18} /> Speichern & im Verein teilen
+          </Button>
+        )}
         {persisted ? (
           <HoldToConfirmButton
             key={form.id}
@@ -1870,7 +1874,13 @@ function ResultCard({
         </div>
         <Status score={s} />
       </Card>
-    </button>{s.complete && !isIbgh(result.className) ? <Button type="button" size="sm" variant="secondary" onClick={onShare}><Share2 size={16} /> Im Verein teilen</Button> : null}</div>
+    </button>
+    {s.complete && (
+      <Button type="button" size="sm" variant="secondary" onClick={onShare}>
+        <Share2 size={16} /> Im Verein teilen
+      </Button>
+    )}
+    </div>
   );
 }
 function Status({ score }: { score: ReturnType<typeof calculateScore> }) {
