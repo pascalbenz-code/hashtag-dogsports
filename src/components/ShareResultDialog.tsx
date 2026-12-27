@@ -4,8 +4,8 @@ import type { CompetitionResult } from "../domain/types";
 import type { Club } from "../domain/community";
 import { myMemberships, myClubs, publishResult } from "../data/community";
 import { calculateScore } from "../domain/scoring";
-import { CLASS_LABELS, isTimeResult } from "../domain/disciplines";
 import { Button } from "./ui/button";
+import { SharePublicationPreview } from "./SharePublicationPreview";
 
 export function ShareResultDialog({
   result,
@@ -26,6 +26,7 @@ export function ShareResultDialog({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const score = calculateScore(result);
+  const selectedClub = clubs.find(club => club.id === clubId);
   useEffect(() => {
     dialog.current?.showModal();
     let active = true;
@@ -71,16 +72,6 @@ export function ShareResultDialog({
         </>
       ) : (
         <>
-          <p>
-            {result.handler} mit {result.dog}
-          </p>
-          <p>
-            {result.event} · {CLASS_LABELS[result.className]}
-          </p>
-          <p className="text-2xl font-black">
-            {score.total?.toLocaleString("de-DE", { maximumFractionDigits: 2 })}{" "}
-            {isTimeResult(result.className) ? "Sekunden" : "Punkte"}
-          </p>
           {loading ? (
             <p role="status">Vereine werden geladen …</p>
           ) : clubs.length ? (
@@ -89,6 +80,7 @@ export function ShareResultDialog({
               <select
                 aria-label="Verein zum Teilen"
                 value={clubId}
+                disabled={busy}
                 onChange={(e) => setClubId(e.target.value)}
               >
                 <option value="">Bitte auswählen</option>
@@ -107,21 +99,17 @@ export function ShareResultDialog({
               </Button>
             </>
           )}
-          <p className="text-sm text-muted">
-            Mit „Jetzt teilen“ veröffentlichst du diese Zusammenfassung für
-            aktuelle und künftige Mitglieder des gewählten Vereins. Bitte teile
-            nur Personen, deren Angaben du veröffentlichen darfst. Spätere
-            Änderungen am Ergebnis aktualisieren den Beitrag nicht.
-          </p>
+          <SharePublicationPreview clubName={selectedClub?.name} result={result} />
+          <p className="text-sm text-muted">Bitte teile nur Angaben, die du veröffentlichen darfst. Spätere Änderungen am Ergebnis aktualisieren den Beitrag nicht.</p>
           {error ? <p role="alert">{error}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" disabled={busy} onClick={close}>
               Abbrechen
             </Button>
             <Button
-              disabled={loading || busy || !clubId || !score.complete}
+              disabled={loading || busy || !selectedClub || !score.complete}
               onClick={async () => {
-                if (busy) return;
+                if (busy || !selectedClub) return;
                 setBusy(true);
                 setError("");
                 try {
@@ -138,7 +126,7 @@ export function ShareResultDialog({
                 }
               }}
             >
-              {busy ? "Wird geteilt …" : "Jetzt teilen"}
+              {busy ? "Wird geteilt …" : "Im Vereinsfeed veröffentlichen"}
             </Button>
           </div>
         </>

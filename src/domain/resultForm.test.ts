@@ -6,7 +6,11 @@ import {
   loadResultFormStep,
   RESULT_FORM_DRAFT_KEY,
   RESULT_FORM_STEP_KEY_PREFIX,
-  resetResultForm,
+  editDraftKey,
+  newDraftKey,
+  readResultDraft,
+  removeResultDraft,
+  writeResultDraft,
   saveResultFormStep,
 } from "./resultForm";
 
@@ -58,24 +62,23 @@ describe("result form state", () => {
     });
   });
 
-  it("removes only the current draft and uses a new id", () => {
-    const values = new Map([
-      [RESULT_FORM_DRAFT_KEY, JSON.stringify(makeResult())],
-      ["unrelated-setting", "keep"],
-    ]);
-    const storedResult = makeResult({ event: "Gespeichert" });
-    const before = structuredClone(storedResult);
-
-    const cleared = resetResultForm(
-      { removeItem: (key) => values.delete(key) },
-      { id: "fresh-id", now: current },
-    );
-
-    expect(values.has(RESULT_FORM_DRAFT_KEY)).toBe(false);
-    expect(values.get("unrelated-setting")).toBe("keep");
-    expect(cleared.id).toBe("fresh-id");
-    expect(cleared.id).not.toBe(storedResult.id);
-    expect(storedResult).toEqual(before);
+  it("keeps new, editing and legacy drafts independently recoverable", () => {
+    const saved = makeResult({ event: "Gespeichert" });
+    const newResult = createBlankResult({ id: "fresh-id", now: current });
+    const values = new Map([[RESULT_FORM_DRAFT_KEY, JSON.stringify(saved)]]);
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    };
+    expect(readResultDraft(newDraftKey("ths"), "ths", storage)).toBeNull();
+    writeResultDraft(storage, newDraftKey("ths"), newResult);
+    writeResultDraft(storage, editDraftKey(saved.id), { ...saved, event: "Noch nicht gespeichert" });
+    expect(readResultDraft(newDraftKey("ths"), "ths", storage)).toMatchObject({ id: "fresh-id", event: "" });
+    expect(readResultDraft(editDraftKey(saved.id), "ths", storage)).toMatchObject({ event: "Noch nicht gespeichert" });
+    removeResultDraft(storage, editDraftKey(saved.id));
+    expect(values.has(RESULT_FORM_DRAFT_KEY)).toBe(true);
+    expect(values.has(newDraftKey("ths"))).toBe(true);
   });
 
   it("stores and restores the current wizard step per result id", () => {
@@ -144,15 +147,12 @@ describe("result form state", () => {
         },
       }),
     ).toBe(false);
-    expect(() =>
-      resetResultForm(
-        {
-          removeItem: () => {
-            throw storageError;
-          },
-        },
-        { id: "safe-reset", now: current },
-      ),
-    ).not.toThrow();
+    const storage = {
+      getItem() { throw storageError; },
+      setItem() { throw storageError; },
+      removeItem() { throw storageError; },
+    };
+    expect(writeResultDraft(storage, newDraftKey("ths"), createBlankResult())).toBe(false);
+    expect(removeResultDraft(storage, newDraftKey("ths"))).toBe(false);
   });
 });

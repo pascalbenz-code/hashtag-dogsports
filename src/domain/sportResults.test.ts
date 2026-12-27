@@ -3,7 +3,7 @@ import { makeResult } from "../test/factory";
 import { resultPublication } from "./community";
 import { classesForSport, COMPETITION_CLASSES, IBGH_MAX_POINTS, sportForClass } from "./disciplines";
 import { getIbghDefinition, IBGH_LEVELS } from "./ibghJudging";
-import { createBlankResult, draftKey, loadNewResultForm, resetResultForm } from "./resultForm";
+import { createBlankResult, draftKey, newDraftKey, readResultDraft, removeResultDraft } from "./resultForm";
 import { bestIds } from "./results";
 import { calculateScore } from "./scoring";
 
@@ -20,25 +20,29 @@ describe("shared sport selection", () => {
     expect(classesForSport(sport === "ibgh" ? "ths" : "ibgh")).not.toContain(level);
   });
 
-  it("uses separate drafts and retains the original THS key", () => {
+  it("uses separate new drafts and retains the legacy THS key", () => {
     const ths = makeResult();
     const values = new Map([
-      ["dogsport-form-draft", JSON.stringify(ths)],
-      [draftKey("ibgh"), JSON.stringify(ibgh)],
+      [draftKey("ths"), JSON.stringify(ths)],
+      [newDraftKey("ths"), JSON.stringify(ths)],
+      [newDraftKey("ibgh"), JSON.stringify(ibgh)],
     ]);
     const storage = {
       getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
       removeItem: (key: string) => values.delete(key),
     };
-    expect(loadNewResultForm("ths", storage)).toMatchObject(ths);
-    expect(loadNewResultForm("ibgh", storage)).toEqual(ibgh);
-    expect(resetResultForm(storage, { sport: "ibgh" })).toMatchObject({
+    expect(readResultDraft(newDraftKey("ths"), "ths", storage)).toMatchObject(ths);
+    expect(readResultDraft(newDraftKey("ibgh"), "ibgh", storage)).toEqual(ibgh);
+    expect(createBlankResult({ sport: "ibgh" })).toMatchObject({
       className: "FCI-IBGH1", ibghPoints: null,
     });
-    expect(values.has(draftKey("ibgh"))).toBe(false);
-    expect(loadNewResultForm("ths", storage)).toMatchObject(ths);
-    values.set(draftKey("ibgh"), JSON.stringify(ths));
-    expect(loadNewResultForm("ibgh", storage).id).not.toBe(ths.id);
+    removeResultDraft(storage, newDraftKey("ibgh"));
+    expect(values.has(newDraftKey("ibgh"))).toBe(false);
+    expect(values.has("dogsport-form-draft")).toBe(true);
+    expect(readResultDraft(newDraftKey("ths"), "ths", storage)).toMatchObject(ths);
+    values.set(newDraftKey("ibgh"), JSON.stringify(ths));
+    expect(readResultDraft(newDraftKey("ibgh"), "ibgh", storage)).toBeNull();
   });
 });
 

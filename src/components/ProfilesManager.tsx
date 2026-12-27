@@ -1,4 +1,4 @@
-import { Children, useState } from "react";
+import { Children, useId, useState } from "react";
 import { X, Pencil, Plus, UserRound, Dog } from "lucide-react";
 import {
   deleteDogProfile,
@@ -57,6 +57,7 @@ export function ProfilesManager({
   identifierError: string;
 }) {
   const [kind, setKind] = useState<"handlers" | "dogs">("handlers");
+  const tabsId = useId();
   const [handler, setHandler] = useState<HandlerProfile | null>(null);
   const [dog, setDog] = useState<DogProfile | null>(null);
   const [message, setMessage] = useState("");
@@ -91,16 +92,27 @@ export function ProfilesManager({
           Du kannst dieselben Profile für THS und IBGH verwenden.
         </p>
       </div>
-      <div className="profile-tabs" role="tablist" aria-label="Profilart">
-        <button type="button" role="tab" aria-selected={kind === "handlers"} className={kind === "handlers" ? "active" : ""} onClick={() => setKind("handlers")}>
+      <div className="profile-tabs" role="tablist" aria-label="Profilart" onKeyDown={event => {
+        const key = event.key;
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+        event.preventDefault();
+        const next = key === "Home" ? "handlers"
+          : key === "End" ? "dogs" : kind === "handlers" ? "dogs" : "handlers";
+        setKind(next);
+        document.getElementById(`${tabsId}-${next}`)?.focus();
+      }}>
+        <button type="button" role="tab" id={`${tabsId}-handlers`} aria-controls={`${tabsId}-handlers-panel`}
+          tabIndex={kind === "handlers" ? 0 : -1} aria-selected={kind === "handlers"} className={kind === "handlers" ? "active" : ""} onClick={() => setKind("handlers")}>
           <UserRound /> Hundeführer ({handlers.length})
         </button>
-        <button type="button" role="tab" aria-selected={kind === "dogs"} className={kind === "dogs" ? "active" : ""} onClick={() => setKind("dogs")}>
+        <button type="button" role="tab" id={`${tabsId}-dogs`} aria-controls={`${tabsId}-dogs-panel`}
+          tabIndex={kind === "dogs" ? 0 : -1} aria-selected={kind === "dogs"} className={kind === "dogs" ? "active" : ""} onClick={() => setKind("dogs")}>
           <Dog /> Hunde ({dogs.length})
         </button>
       </div>
       {message ? <p className="profile-message" role="status">{message}</p> : null}
 
+      <div role="tabpanel" className="space-y-4" tabIndex={0} id={`${tabsId}-${kind}-panel`} aria-labelledby={`${tabsId}-${kind}`}>
       {kind === "handlers" ? (
         handler ? (
           <HandlerForm
@@ -178,6 +190,8 @@ export function ProfilesManager({
           <Button className="profile-create" onClick={() => setDog(emptyDog())}><Plus /> Hund anlegen</Button>
         </>
       )}
+      </div>
+      <div hidden id={`${tabsId}-${kind === "handlers" ? "dogs" : "handlers"}-panel`} />
     </section>
   );
 }
@@ -241,7 +255,7 @@ function ProfileRow({ title, subtitle, incomplete, onEdit, onDelete }: { title: 
         {incomplete ? <span className="badge draft mt-2">Daten ergänzen</span> : null}
       </div>
       <Button variant="ghost" size="icon" className="shrink-0" onClick={onEdit} aria-label={`${title} bearbeiten`}><Pencil /></Button>
-      <HoldToConfirmButton compact label={`${title} löschen`} onConfirm={onDelete} />
+      <HoldToConfirmButton compact label={`${title} löschen`} confirmText={`Profil „${title}“ löschen?`} onConfirm={onDelete} />
     </Card>
   );
 }

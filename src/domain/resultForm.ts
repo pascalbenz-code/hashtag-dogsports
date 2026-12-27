@@ -6,8 +6,36 @@ export const RESULT_FORM_DRAFT_KEY = "dogsport-form-draft";
 export const draftKey = (sport: SportModule) =>
   sport === "ths" ? RESULT_FORM_DRAFT_KEY : `${RESULT_FORM_DRAFT_KEY}:ibgh`;
 export const RESULT_FORM_STEP_KEY_PREFIX = "dogsport-form-step:";
+export const newDraftKey = (sport: SportModule) => `dogsport-form-new:${sport}`;
+export const editDraftKey = (id: string) => `dogsport-form-edit:${encodeURIComponent(id)}`;
 
 export type ResultFormStep = 1 | 2 | 3;
+export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export function createDraftStorage(): DraftStorage {
+  const session = new Map<string, string | null>();
+  return {
+    getItem: (key) => session.has(key) ? session.get(key) ?? null : localStorage.getItem(key),
+    setItem(key, value) {
+      try {
+        localStorage.setItem(key, value);
+        session.delete(key);
+      } catch (error) {
+        session.set(key, value);
+        throw error;
+      }
+    },
+    removeItem(key) {
+      try {
+        localStorage.removeItem(key);
+        session.delete(key);
+      } catch (error) {
+        session.set(key, null);
+        throw error;
+      }
+    },
+  };
+}
 
 interface ResultFormDefaults {
   id?: string;
@@ -16,7 +44,6 @@ interface ResultFormDefaults {
 }
 
 type DraftReader = Pick<Storage, "getItem">;
-type DraftRemover = Pick<Storage, "removeItem">;
 type StepStorageReader = Pick<Storage, "getItem">;
 type StepStorageWriter = Pick<Storage, "setItem">;
 type StepStorageRemover = Pick<Storage, "removeItem">;
@@ -109,30 +136,39 @@ export function createBlankResult(
   };
 }
 
-export function loadNewResultForm(
+export function readResultDraft(
+  key: string,
   sport: SportModule,
-  storage: DraftReader = localStorage,
-): CompetitionResult {
-  const blank = createBlankResult({ sport });
+  storage: DraftReader,
+): CompetitionResult | null {
   try {
-    const saved = storage.getItem(draftKey(sport));
-    if (!saved) return blank;
-    const draft = JSON.parse(saved) as CompetitionResult;
-    return classesForSport(sport).includes(draft.className)
-      ? { ...blank, ...draft } : blank;
+    const saved = storage.getItem(key);
+    if (!saved) return null;
+    const draft = JSON.parse(saved) as Partial<CompetitionResult> | null;
+    if (!draft?.id || typeof draft.id !== "string" ||
+        !draft.className || !classesForSport(sport).includes(draft.className) ||
+        typeof draft.event !== "string" || typeof draft.updatedAt !== "string")
+      return null;
+    return { ...createBlankResult({ sport, id: draft.id }), ...draft };
   } catch {
-    return blank;
+    return null;
   }
 }
 
-export function resetResultForm(
-  storage: DraftRemover = localStorage,
-  defaults: ResultFormDefaults = {},
-): CompetitionResult {
+export function writeResultDraft(storage: DraftStorage, key: string, value: CompetitionResult) {
   try {
-    storage.removeItem(draftKey(defaults.sport ?? "ths"));
+    storage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // A blocked localStorage must not prevent creating a clean form.
+    return false;
   }
-  return createBlankResult(defaults);
+}
+
+export function removeResultDraft(storage: DraftStorage, key: string) {
+  try {
+    storage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
 }

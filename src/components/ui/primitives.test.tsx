@@ -28,7 +28,8 @@ describe("UI primitives", () => {
     expect(html).toContain('type="button"');
     expect(html).toContain('disabled=""');
     expect(html).toContain('aria-label="Datensatz löschen"');
-    expect(html).toContain("1,2 s halten");
+    expect(html).toContain("1,2 Sekunden halten");
+    expect(html).toContain(">Abbrechen</button>");
     expect(html).toContain("Eingabe- oder Leertaste");
     const hint = html.match(/aria-describedby="([^"]+)"/)?.[1];
     expect(hint).toBeTruthy();

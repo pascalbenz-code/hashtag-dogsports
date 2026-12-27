@@ -137,23 +137,38 @@ async function queueSyncChange(
   });
 }
 
+type ResultWrite =
+  | { mode: "create" }
+  | { mode: "edit"; id: string; updatedAt: string };
+
 export async function saveResult(
   result: CompetitionResult,
   database: THSDatabase = db,
+  write?: ResultWrite,
 ) {
-  const now = new Date().toISOString();
-  const next = {
-    ...result,
-    id: result.id || crypto.randomUUID(),
-    createdAt: result.createdAt || now,
-    updatedAt: now,
-  };
+  const id = result.id || crypto.randomUUID();
   await database.transaction(
     "rw",
     database.results,
     database.syncQueue,
     database.syncMeta,
     async () => {
+      const current = write ? await database.results.get(id) : undefined;
+      if (write?.mode === "create") {
+        const queued = await database.syncQueue.get(syncRecordKey("results", id));
+        if (current || queued)
+          throw new Error("Diese Ergebnis-ID wurde bereits verwendet. Öffne den Eintrag aus der Ergebnisliste.");
+      }
+      if (write?.mode === "edit" &&
+        (id !== write.id || !current || current.updatedAt !== write.updatedAt))
+        throw new Error("Das gespeicherte Ergebnis wurde inzwischen geändert oder gelöscht. Deine Änderungen bleiben im Entwurf.");
+      const now = new Date(Math.max(Date.now(), (Date.parse(current?.updatedAt ?? "") || 0) + 1)).toISOString();
+      const next = {
+        ...result,
+        id,
+        createdAt: current?.createdAt || result.createdAt || now,
+        updatedAt: now,
+      };
       await database.results.put(next);
       await queueSyncChange(
         database,
@@ -165,7 +180,7 @@ export async function saveResult(
       );
     },
   );
-  return next.id;
+  return id;
 }
 
 // Keep an undo snapshot only in the signed-in UI. A restore is a new write

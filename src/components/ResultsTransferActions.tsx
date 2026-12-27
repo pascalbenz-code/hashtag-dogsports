@@ -55,7 +55,7 @@ export function ResultsTransferActions({
           type="button"
           variant="ghost"
           className="results-transfer-button px-2 text-xs"
-          aria-label="JSON-Backup importieren"
+          aria-label="Import: JSON-Backup importieren"
           onClick={() => fileInput.current?.click()}
         >
           <Upload aria-hidden="true" />

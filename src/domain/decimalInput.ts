@@ -37,7 +37,7 @@ export function parseGermanDecimalDraft(
     return { valid: true, normalized, value: null, committable: false };
   }
   const value = Number(normalized.replace(",", "."));
-  if (constraints.max !== undefined && value > constraints.max) {
+  if (!Number.isFinite(value) || (constraints.max !== undefined && value > constraints.max)) {
     return { valid: false, normalized, value: null, committable: false };
   }
   return {

@@ -73,9 +73,6 @@ export function useCloudSync(): CloudSyncController {
     if (!supabase || !user || accessStatus !== "ready") return null;
     if (!navigator.onLine) {
       setStatus("offline");
-      setMessage(
-        "Du bist offline. Änderungen bleiben sicher auf diesem Gerät und werden später synchronisiert.",
-      );
       return null;
     }
     if (syncPromise.current) return syncPromise.current;
@@ -84,11 +81,6 @@ export function useCloudSync(): CloudSyncController {
     const operation = synchronizeCloud(supabase, user.id)
       .then((summary) => {
         setStatus("synced");
-        setMessage(
-          summary.uploaded || summary.downloaded
-            ? `${summary.uploaded} Änderung(en) hochgeladen, ${summary.downloaded} heruntergeladen.`
-            : "Alle Daten sind aktuell.",
-        );
         return summary;
       })
       .catch((error: unknown) => {
@@ -268,7 +260,7 @@ export function useCloudSync(): CloudSyncController {
     loading,
     accessStatus,
     online,
-    status,
+    status: !online && accessStatus === "ready" ? "offline" : status,
     pendingCount,
     lastSyncedAt,
     message,

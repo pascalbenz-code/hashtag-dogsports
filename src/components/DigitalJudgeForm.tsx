@@ -84,6 +84,8 @@ export function DigitalJudgeForm<TLevel extends string>({
   const [triggers, setTriggers] = useState<JudgingTriggers>({});
   const [revision, setRevision] = useState(0);
   const score = calculateJudgingScore(definition, faults, triggers);
+  const hasEntries = Object.values(faults).some(value => value != null) ||
+    Object.values(triggers).some(Boolean);
   const exerciseScores = new Map(
     score.exercises.map((exercise) => [exercise.exerciseId, exercise]),
   );
@@ -119,8 +121,9 @@ export function DigitalJudgeForm<TLevel extends string>({
             kind="points"
             variant="hero"
           />
+          <span>{hasEntries ? "Vorläufige Richterwertung" : "Ausgangswert · noch keine Abzüge erfasst"}</span>
           <span>Maximalwert {definition.maxPoints.toLocaleString("de-DE")} Punkte</span>
-          <RatingBadge rating={score.rating} />
+          {hasEntries && <RatingBadge rating={score.rating} />}
         </div>
       </Card>
 
@@ -282,6 +285,7 @@ export function DigitalJudgeForm<TLevel extends string>({
       <HoldToConfirmButton
         className="w-full"
         label="Bewertung zurücksetzen"
+        confirmText={`Die laufende Bewertung für ${level} zurücksetzen?`}
         icon={RotateCcw}
         onConfirm={reset}
       />

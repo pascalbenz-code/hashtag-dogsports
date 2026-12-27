@@ -24,6 +24,6 @@ describe("ResultEntryProgress", () => {
     expect(html).toContain('class="completed"');
     expect(html).toContain('class="active"');
     expect(html).toContain('class="pending"');
-    expect(html).toContain("Schritt 2 von 3: Prüfungsdaten");
+    expect(html).toContain('aria-label="2 Prüfungsdaten"');
   });
 });

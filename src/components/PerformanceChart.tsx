@@ -1,7 +1,8 @@
 import {
   Area,
-  AreaChart,
+  ComposedChart,
   CartesianGrid,
+  Line,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -13,6 +14,7 @@ import { PERFORMANCE_CHART_THEME } from "./performanceChartTheme";
 interface PerformanceChartProps {
   data: { date: string; name: string; value: number | null }[];
   mean: number | null;
+  forecast?: number | null;
 }
 
 const formatValue = (value: number) =>
@@ -24,13 +26,21 @@ const formatValue = (value: number) =>
 export default function PerformanceChart({
   data,
   mean,
+  forecast = null,
 }: PerformanceChartProps) {
+  const prediction = data.length >= 2 ? forecast : null;
+  const series = prediction === null ? data : [
+    ...data.map((point, index) => ({
+      ...point, forecast: index === data.length - 1 ? point.value : null,
+    })),
+    { date: "Prognose", name: "Statistische Schätzung", value: null, forecast: prediction },
+  ];
   return (
     <figure className="performance-chart">
       {mean !== null && <figcaption>Mittelwert {formatValue(mean)}</figcaption>}
       <div className="mt-2 h-60" role="img" aria-label="Leistungsdiagramm">
       <ResponsiveContainer>
-        <AreaChart data={data}>
+        <ComposedChart data={series}>
           <CartesianGrid
             vertical={false}
             stroke={PERFORMANCE_CHART_THEME.grid}
@@ -51,7 +61,7 @@ export default function PerformanceChart({
             tick={{ fill: PERFORMANCE_CHART_THEME.mutedText }}
           />
           <Tooltip
-            formatter={(value) => formatValue(Number(value))}
+            formatter={(value, name) => [formatValue(Number(value)), name]}
             labelFormatter={(_, payload) => payload[0]?.payload?.name ?? ""}
             contentStyle={{
               border: `1px solid ${PERFORMANCE_CHART_THEME.grid}`,
@@ -67,13 +77,14 @@ export default function PerformanceChart({
           {mean !== null ? (
             <ReferenceLine
               y={mean}
-              stroke={PERFORMANCE_CHART_THEME.accent}
-              strokeDasharray="5 4"
+              stroke={PERFORMANCE_CHART_THEME.mutedText}
+              strokeDasharray="1 4"
             />
           ) : null}
           <Area
             isAnimationActive={false}
             dataKey="value"
+            name="Messwert"
             stroke={PERFORMANCE_CHART_THEME.accent}
             strokeWidth={3}
             fill={PERFORMANCE_CHART_THEME.accentFill}
@@ -91,9 +102,26 @@ export default function PerformanceChart({
               strokeWidth: 2,
             }}
           />
-        </AreaChart>
+          {prediction !== null && (
+            <Line
+              isAnimationActive={false}
+              dataKey="forecast"
+              name="Prognose"
+              stroke={PERFORMANCE_CHART_THEME.text}
+              strokeWidth={2}
+              strokeDasharray="5 4"
+              dot={false}
+              activeDot={false}
+            />
+          )}
+        </ComposedChart>
       </ResponsiveContainer>
       </div>
+      {prediction !== null && (
+        <ul className="chart-key" aria-label="Diagrammlegende">
+          <li>Messwerte</li><li className="chart-key-forecast">Prognose</li>
+        </ul>
+      )}
       <details>
         <summary>Werte anzeigen</summary>
         <dl>
@@ -103,6 +131,9 @@ export default function PerformanceChart({
               <dd>{value === null ? "–" : formatValue(value)}</dd>
             </div>
           ))}
+          {prediction !== null && (
+            <div><dt>Prognose · Statistische Schätzung</dt><dd>{formatValue(prediction)}</dd></div>
+          )}
         </dl>
       </details>
     </figure>

@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
-import type { Club, ClubMembership, ClubPost } from "../domain/community";
-import { resultPublication } from "../domain/community";
+import type { Club, ClubMembership, ClubPost, FeedSport } from "../domain/community";
+import { FEED_PAGE_SIZE, resultPublication } from "../domain/community";
+import { classesForSport } from "../domain/disciplines";
 import type { CompetitionResult } from "../domain/types";
 
 function client() {
@@ -80,15 +81,25 @@ export async function leaveClub(clubId: string, userId: string) {
   check(error);
   communityChanged();
 }
-export async function loadFeed(clubIds: string[], offset = 0) {
+export async function loadFeed(
+  clubIds: string[],
+  sport: FeedSport,
+  before?: Pick<ClubPost, "id" | "created_at">,
+) {
   if (!clubIds.length) return [];
-  const { data, error } = await client()
+  const query = client()
     .from("dogsports_club_posts")
     .select("*")
     .in("club_id", clubIds)
     .order("created_at", { ascending: false })
-    .order("id")
-    .range(offset, offset + 19);
+    .order("id", { ascending: false });
+  if (sport !== "all") query.in("discipline", classesForSport(sport));
+  // Both cursor fields originate from the previous page's Postgres UUID and
+  // timestamp columns. Pair them so simultaneous posts at the same time are stable.
+  if (before) query.or(
+    `created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`,
+  );
+  const { data, error } = await query.limit(FEED_PAGE_SIZE);
   check(error);
   return data as ClubPost[];
 }

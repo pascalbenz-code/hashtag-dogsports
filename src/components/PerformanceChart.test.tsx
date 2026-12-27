@@ -32,4 +32,16 @@ describe("PerformanceChart", () => {
     expect(html).toContain('role="img"');
     expect(html).toContain('aria-label="Leistungsdiagramm"');
   });
+
+  it("labels the forecast separately from measured values", () => {
+    const data = [
+      { date: "07.11.2026", name: "Testturnier", value: 265.5 },
+      { date: "14.11.2026", name: "Zweites Turnier", value: 270 },
+    ];
+    const chart = renderToStaticMarkup(<PerformanceChart data={data} mean={267.75} forecast={274.5} />);
+    expect(chart).toContain("Prognose · Statistische Schätzung");
+    expect(chart).toContain("274,50");
+    const single = renderToStaticMarkup(<PerformanceChart data={data.slice(0, 1)} mean={265.5} forecast={274.5} />);
+    expect(single).not.toContain("Prognose");
+  });
 });

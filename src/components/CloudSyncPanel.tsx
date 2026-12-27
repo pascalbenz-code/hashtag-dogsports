@@ -22,34 +22,30 @@ const formatSyncTime = (value: string | null) =>
     : "Noch nicht synchronisiert";
 
 function SyncState({ cloud }: { cloud: CloudSyncController }) {
-  const icon =
-    cloud.status === "syncing" ? (
-      <LoaderCircle className="animate-spin" aria-hidden="true" />
-    ) : cloud.status === "offline" ? (
-      <CloudOff aria-hidden="true" />
-    ) : cloud.status === "error" ? (
-      <CloudOff aria-hidden="true" />
-    ) : (
-      <CheckCircle2 aria-hidden="true" />
-    );
-  const label =
-    cloud.status === "syncing"
-      ? "Synchronisierung läuft"
-      : cloud.status === "offline"
-        ? "Offline · späterer Abgleich"
-        : cloud.status === "error"
-          ? "Abgleich fehlgeschlagen"
-          : cloud.pendingCount
-            ? `${cloud.pendingCount} Änderung(en) warten`
-            : "Cloud aktuell";
+  const status = cloud.online ? cloud.status : "offline";
+  const synced = status === "synced" && !!cloud.lastSyncedAt && !cloud.pendingCount;
+  const label = status === "offline" ? "Offline"
+    : status === "syncing" ? "Synchronisierung läuft"
+    : status === "error" ? "Abgleich fehlgeschlagen"
+    : synced ? "Synchronisiert"
+    : "Online · Abgleich ausstehend";
   return (
-    <div className={`cloud-state ${cloud.status}`} role="status">
-      {icon}
-      <div>
-        <strong>{label}</strong>
-        <span>Letzter Abgleich: {formatSyncTime(cloud.lastSyncedAt)}</span>
+    <>
+      <div className={`cloud-state ${synced ? "synced" : status === "synced" ? "idle" : status}`} role="status">
+        {status === "syncing" ? <LoaderCircle className="animate-spin" aria-hidden="true" />
+          : status === "offline" || status === "error" ? <CloudOff aria-hidden="true" />
+          : synced ? <CheckCircle2 aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+        <div>
+          <strong>{label}</strong>
+          <span>{cloud.pendingCount === 1 ? "1 Änderung wartet"
+            : cloud.pendingCount > 1 ? `${cloud.pendingCount} Änderungen warten`
+            : "Keine Änderungen ausstehend"}</span>
+        </div>
       </div>
-    </div>
+      <p className="text-sm text-muted">
+        {cloud.lastSyncedAt ? `Letzter erfolgreicher Abgleich · ${formatSyncTime(cloud.lastSyncedAt)}` : formatSyncTime(null)}
+      </p>
+    </>
   );
 }
 
@@ -151,8 +147,8 @@ export function CloudSyncPanel({ cloud }: { cloud: CloudSyncController }) {
         </div>
         <Card className="space-y-4">
           <SyncState cloud={cloud} />
-          {cloud.message ? (
-            <p className={`cloud-message ${cloud.status}`} role="status">
+          {cloud.online && cloud.message ? (
+            <p className={`cloud-message ${cloud.status}`} role={cloud.status === "error" ? "alert" : "status"}>
               {cloud.message}
             </p>
           ) : null}

@@ -1,6 +1,6 @@
 :root {
   --module-nav-bottom: max(.75rem, env(safe-area-inset-bottom));
-  --module-nav-height: max(68px, 4.25rem);
+  --module-nav-height: clamp(68px, 3rem, 80px);
   --module-nav-clearance: calc(var(--module-nav-height) + var(--module-nav-bottom));
 }
 
@@ -19,6 +19,7 @@
     0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent),
     0 10px 32px var(--glass-shadow), 0 2px 6px var(--glass-shadow);
   container-type: inline-size;
+  font-size: 1rem;
 }
 /* The buttons and the moving lens share a track, including on resize and swipe. */
 .module-nav-track {
@@ -66,11 +67,39 @@
   stroke-width: 2.5;
 }
 .module-nav-name { overflow-wrap: anywhere; text-align: center; }
+.module-nav-compact { display: none; }
 @container (width < 23rem) {
   .module-nav button { font-size: .6875rem; }
 }
 @container (width < 20rem) {
   .module-nav button { font-size: .65625rem; letter-spacing: -.035em; }
+}
+@container (width < 15em) {
+  .module-nav-track { display: none; }
+  .module-nav-compact {
+    display: block;
+    color: var(--text);
+    background: var(--surface);
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+    padding-inline: .75rem;
+    font: inherit;
+    border-radius: 999px;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 70.99rem) {
+  :root { --module-nav-clearance: 0px; }
+  .app-header:has(.module-nav) { flex-wrap: wrap; }
+  .app-header .module-nav {
+    position: static;
+    order: 2;
+    flex: 0 0 100%;
+    height: auto;
+  }
+  .module-nav button { min-height: 44px; flex-direction: row; }
+  .module-nav button svg { width: 18px; height: 18px; }
+  .result-entry-navigation, .result-entry-progress { position: static; }
 }
 @media (hover: hover) {
   .module-nav button:not([aria-current]):hover {

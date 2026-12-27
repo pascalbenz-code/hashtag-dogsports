@@ -1,5 +1,9 @@
 import type { CompetitionResult } from "./types";
 import { calculateScore } from "./scoring";
+import type { SportModule } from "./appNavigation";
+
+export type FeedSport = "all" | SportModule;
+export const FEED_PAGE_SIZE = 20;
 
 export interface Club {
   id: string;

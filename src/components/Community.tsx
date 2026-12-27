@@ -1,15 +1,16 @@
 import { useFeedback } from "./feedbackContext";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronRight, Building2, LogOut, RefreshCw, Search, UsersRound } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ChevronRight, Building2, LogOut, Plus, RefreshCw, Search, UsersRound } from "lucide-react";
 import { Button } from "./ui/button";
 import { HoldToConfirmButton } from "./ui/HoldToConfirmButton";
 import { Card } from "./ui/card";
 import { InviteFriendsButton } from './InviteFriendsButton';
 import * as api from "../data/community";
-import type { Club, ClubPost } from "../domain/community";
+import { FEED_PAGE_SIZE, type Club, type ClubPost, type FeedSport } from "../domain/community";
 import { calculateScore } from "../domain/scoring";
 import { CLASS_LABELS, isTimeResult } from "../domain/disciplines";
 import type { CompetitionResult } from "../domain/types";
+import { SharePublicationPreview } from "./SharePublicationPreview";
 
 const date = (value: string) =>
   new Date(
@@ -20,12 +21,14 @@ export function Community({
   results,
   refreshVersion,
   suggestedClubs,
+  createResult,
   discoverClubs = false,
 }: {
   refreshVersion: number;
   userId: string;
   results: CompetitionResult[];
   suggestedClubs: string[];
+  createResult: () => void;
   discoverClubs?: boolean;
 }) {
   const { notify } = useFeedback();
@@ -34,6 +37,8 @@ export function Community({
   const [clubs, setClubs] = useState<Club[]>([]);
   const [found, setFound] = useState<Club[]>([]);
   const [posts, setPosts] = useState<ClubPost[]>([]);
+  const [feedSport, setFeedSport] = useState<FeedSport>("all");
+  const [feedRevision, setFeedRevision] = useState(0);
   const [selected, setSelected] = useState<Club | null>(null);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,7 +53,7 @@ export function Community({
   const [clubId, setClubId] = useState("");
   const [resultId, setResultId] = useState("");
   const [caption, setCaption] = useState("");
-  const [consent, setConsent] = useState(false);
+  const [approved, setApproved] = useState("");
   const complete = useMemo(
     () =>
       results
@@ -57,6 +62,11 @@ export function Community({
     [results],
   );
   const chosen = complete.find((r) => r.id === resultId);
+  const targetClub = clubs.find(club => club.id === clubId);
+  const consentKey = chosen && targetClub
+    ? JSON.stringify([clubId, chosen.id, chosen.updatedAt, caption.trim()])
+    : "";
+  const consent = consentKey !== "" && approved === consentKey;
   const member = selected ? clubs.some((c) => c.id === selected.id) : false;
   const ids = selected ? (member ? [selected.id] : []) : clubs.map((c) => c.id);
   const visiblePosts = posts.filter((p) => ids.includes(p.club_id) && pending !== p.id);
@@ -87,26 +97,32 @@ export function Community({
       active = false;
     };
   }, [userId, refreshVersion]);
-  const feedKey = ids.join(",");
+  const clubKey = ids.join(",");
+  const feedKey = JSON.stringify([clubKey, feedSport, refreshVersion, feedRevision]);
+  const activeFeed = useRef(feedKey);
+  useLayoutEffect(() => { activeFeed.current = feedKey; }, [feedKey]);
   useEffect(() => {
     let active = true;
     api
-      .loadFeed(feedKey ? feedKey.split(",") : [])
+      .loadFeed(clubKey ? clubKey.split(",") : [], feedSport)
       .then((data) => {
         if (active) {
           setPosts(data);
-          setMore(data.length === 20);
+          setMore(data.length === FEED_PAGE_SIZE);
         }
       })
       .catch(() => {
-        if (active)
+        if (active) {
+          setPosts([]);
+          setMore(false);
           setError("Feed konnte nicht geladen werden. Bitte erneut laden.");
+        }
       })
       .finally(() => { if (active) setLoadedFeed(feedKey); });
     return () => {
       active = false;
     };
-  }, [feedKey, refreshVersion]);
+  }, [clubKey, feedSport, feedKey]);
   useEffect(() => {
     let active = true;
     if (tab !== "clubs") return;
@@ -164,11 +180,6 @@ export function Community({
       },
     });
   }
-  async function reloadFeed(clubIds = ids) {
-    const data = await api.loadFeed(clubIds);
-    setPosts(data);
-    setMore(data.length === 20);
-  }
   return (
     <section className="space-y-4" data-no-app-swipe={tab === "clubs" || selected ? true : undefined}>
       <div className="dashboard-heading">
@@ -191,10 +202,9 @@ export function Community({
             disabled={busy || pending !== null}
             onClick={() =>
               void run(async () => {
-                const own = await refresh();
+                await refresh();
                 if (tab === "clubs") setFound(await api.searchClubs(search));
-                else if (!selected) await reloadFeed(own.map(c => c.id));
-                else if (own.some(c => c.id === selected.id)) await reloadFeed([selected.id]);
+                else setFeedRevision(current => current + 1);
                 setMessage("Aktualisiert.");
               })
             }
@@ -244,6 +254,7 @@ export function Community({
               <HoldToConfirmButton
                 key={selected.id}
                 label="Verein verlassen"
+                confirmText={`Den Verein „${selected.name}“ verlassen? Deine Beiträge in diesem Verein werden entfernt.`}
                 icon={LogOut}
                 disabled={busy || pending !== null}
                 onConfirm={() => deferRemoval(selected.id, "Vereinsaustritt vorgemerkt", async () => {
@@ -391,11 +402,14 @@ export function Community({
       ) : null}
       {tab === "feed" && !loading && !error && !selected && !clubs.length && (
         <Card className="feed-welcome">
-          <img src={`${import.meta.env.BASE_URL}jump.webp`} alt="" />
+          <img src={`${import.meta.env.BASE_URL}jump.webp`}
+            srcSet={`${import.meta.env.BASE_URL}jump-720.webp 720w, ${import.meta.env.BASE_URL}jump.webp 1122w`}
+            sizes="(max-width: 720px) 100vw, 560px" alt="" />
           <div>
             <h2>Finde deinen Verein</h2>
             <p className="text-muted">Tritt einem Verein bei, um die Ergebnisse anderer Mitglieder zu sehen und eigene Erfolge zu teilen.</p>
             <Button onClick={() => setTab("clubs")}><Search size={18} /> Verein finden</Button>
+            {!results.length && <Button type="button" variant="secondary" onClick={createResult}><Plus size={18} /> Erstes Ergebnis erfassen</Button>}
             <InviteFriendsButton />
           </div>
         </Card>
@@ -404,10 +418,16 @@ export function Community({
         <div className="feed-layout">
           <div className="space-y-4 min-w-0">
             <h2 className="sr-only">Neuigkeiten aus deinen Vereinen</h2>
+            <div className="community-tabs feed-sport-filter" role="group" aria-label="Vereinsfeed nach Sportart filtern">
+              {([["all", "Alle Beiträge"], ["ths", "THS"], ["ibgh", "IBGH"]] as const).map(([key, label]) => (
+                <button key={key} type="button" className={feedSport === key ? "active" : ""}
+                  aria-pressed={feedSport === key} onClick={() => setFeedSport(key)}>{label}</button>
+              ))}
+            </div>
             {loadedFeed !== feedKey ? <p role="status">Beiträge werden geladen …</p> : !visiblePosts.length ? (
               !error && <Card>
-                <h3>Noch keine Beiträge</h3>
-                <p className="mt-2 text-muted">Sobald ein Mitglied ein Ergebnis teilt, erscheint es hier.</p>
+                <h3>{feedSport === "all" ? "Noch keine Beiträge" : "Keine Beiträge für diese Sportart"}</h3>
+                <p className="mt-2 text-muted">{feedSport === "all" ? "Sobald ein Mitglied ein Ergebnis teilt, erscheint es hier." : "Unter „Alle Beiträge“ findest du die Ergebnisse beider Sportarten."}</p>
               </Card>
             ) : (
               visiblePosts.map((p) => (
@@ -440,6 +460,7 @@ export function Community({
                   {p.user_id === userId ? (
                     <HoldToConfirmButton
                       label="Beitrag zurückziehen"
+                      confirmText={`Den Beitrag „${p.event_name}“ aus dem Vereinsfeed zurückziehen?`}
                       disabled={busy || pending !== null}
                       onConfirm={() => deferRemoval(p.id, "Beitrag ausgeblendet", async () => {
                         await api.withdrawPost(p.id, userId);
@@ -451,18 +472,19 @@ export function Community({
                 </Card>
               ))
             )}
-            {more && visiblePosts.length ? (
+            {loadedFeed === feedKey && more && posts.length ? (
               <Button
                 disabled={busy || pending !== null}
                 variant="secondary"
                 onClick={() =>
                   void run(async () => {
-                    const next = await api.loadFeed(ids, visiblePosts.length);
+                    const next = await api.loadFeed(ids, feedSport, posts.at(-1));
+                    if (activeFeed.current !== feedKey) return;
                     setPosts((old) => [
                       ...old,
                       ...next.filter((n) => !old.some((p) => p.id === n.id)),
                     ]);
-                    setMore(next.length === 20);
+                    setMore(next.length === FEED_PAGE_SIZE);
                   })
                 }
               >
@@ -503,15 +525,15 @@ export function Community({
                     if (
                       !chosen ||
                       !consent ||
-                      !clubs.some((c) => c.id === clubId)
+                      !targetClub
                     )
                       return;
                     void run(async () => {
                       await api.publishResult(clubId, userId, chosen, caption);
                       setCaption("");
-                      setConsent(false);
+                      setApproved("");
                       setResultId("");
-                      await reloadFeed();
+                      setFeedRevision(current => current + 1);
                       setMessage(
                         "Ergebnis geteilt. Es ist für Mitglieder des gewählten Vereins sichtbar.",
                       );
@@ -526,7 +548,7 @@ export function Community({
                       value={clubId}
                       onChange={(e) => {
                         setClubId(e.target.value);
-                        setConsent(false);
+                        setApproved("");
                       }}
                     >
                       <option value="">Bitte auswählen</option>
@@ -545,7 +567,7 @@ export function Community({
                       value={resultId}
                       onChange={(e) => {
                         setResultId(e.target.value);
-                        setConsent(false);
+                        setApproved("");
                       }}
                     >
                       <option value="">Bitte auswählen</option>
@@ -561,14 +583,6 @@ export function Community({
                       Im Vereinsfeed kannst du vollständige Ergebnisse aus THS und IBGH teilen.
                     </p>
                   ) : null}
-                  {chosen ? (
-                    <p className="glass-inset p-3 break-words">
-                      {chosen.handler} mit {chosen.dog} · {chosen.event} ·{" "}
-                      {date(chosen.date)} · {CLASS_LABELS[chosen.className]} ·{" "}
-                      {calculateScore(chosen).total?.toLocaleString("de-DE")}{" "}
-                      {isTimeResult(chosen.className) ? "Sekunden" : "Punkte"}
-                    </p>
-                  ) : null}
                   <label className="field">
                     Dein Beitrag (optional)
                     <textarea
@@ -577,11 +591,13 @@ export function Community({
                       onChange={(e) => setCaption(e.target.value)}
                     />
                   </label>
+                  {chosen && <SharePublicationPreview clubName={targetClub?.name} result={chosen} caption={caption} />}
                   <label className="flex items-start gap-2">
                     <input
                       type="checkbox"
+                      disabled={!consentKey}
                       checked={consent}
-                      onChange={(e) => setConsent(e.target.checked)}
+                      onChange={event => setApproved(event.target.checked ? consentKey : "")}
                     />
                     <span>
                       Ich möchte diese Zusammenfassung mit allen aktuellen und

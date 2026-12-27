@@ -20,7 +20,9 @@ function SportGallery() {
   const slide = slides[index];
   return (
     <section className="sport-gallery" aria-label="Hundesport" aria-roledescription="Karussell">
-      <img src={`${import.meta.env.BASE_URL}${slide.image}.webp`} alt={slide.alt} fetchPriority="high" />
+      <img src={`${import.meta.env.BASE_URL}${slide.image}.webp`}
+        srcSet={`${import.meta.env.BASE_URL}${slide.image}-720.webp 720w, ${import.meta.env.BASE_URL}${slide.image}.webp 1122w`}
+        sizes="(max-width: 760px) 100vw, 55vw" alt={slide.alt} fetchPriority="high" />
       <span className="brand"><b>#</b>Dogsports</span>
       <p className="sport-caption" aria-live="polite">
         {slide.first}<br /><span>{slide.second}</span>

@@ -43,7 +43,7 @@ describe("CloudSyncPanel", () => {
       />,
     );
     expect(html).toContain("alex@example.de");
-    expect(html).toContain("2 Änderung(en) warten");
+    expect(html).toContain("2 Änderungen warten");
     expect(html).toContain("Jetzt synchronisieren");
     expect(html).toContain("Abmelden");
   });
@@ -64,5 +64,22 @@ describe("CloudSyncPanel", () => {
     expect(html).toContain("Fachmodule bleiben bis zur Freigabe gesperrt");
     expect(html).toContain("Abmelden");
     expect(html).not.toContain("Jetzt synchronisieren");
+  });
+
+  it("keeps an offline restart separate from the last successful sync", () => {
+    const user = { id: "user-1", email: "alex@example.de" } as User;
+    for (const pendingCount of [0, 3]) {
+      const html = renderToStaticMarkup(
+        <CloudSyncPanel cloud={controller({
+          user, accessStatus: "ready", online: false, status: "synced", pendingCount,
+          lastSyncedAt: "2026-11-06T12:00:00.000Z", message: "Alle Daten sind aktuell.",
+        })} />,
+      );
+      expect(html).toContain(">Offline</strong>");
+      expect(html).toContain("Letzter erfolgreicher Abgleich");
+      expect(html).toContain(pendingCount ? "3 Änderungen warten" : "Keine Änderungen ausstehend");
+      expect(html).not.toContain("Alle Daten sind aktuell");
+      expect(html).not.toContain(">Synchronisiert</strong>");
+    }
   });
 });

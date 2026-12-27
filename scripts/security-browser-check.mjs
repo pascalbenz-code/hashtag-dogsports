@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { signInTestAccount, testPasswordResponse, testUserId } from './browser-test-account.mjs';
 const repository = path.resolve(import.meta.dirname, '..');
 const root = await mkdtemp(path.join(tmpdir(), 'dogsports-security-'));
 // Build with a dummy key. Every non-loopback request is intercepted below.
@@ -30,8 +31,9 @@ const server=createServer(async(req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE || undefined,headless:true});
+const screenshotDir = process.env.AUDIT_SCREENSHOTS_DIR ?? tmpdir();
 const errors=[];const violations=[];
-const communityUser='11111111-1111-4111-8111-111111111111';
+const communityUser=testUserId;
 const communityClub={id:'44444444-4444-4444-8444-444444444444',public_id:'*A000001',name:'Mobile Testverein',city:'Teststadt',description:'Gemeinsam trainieren',created_by:communityUser,created_at:new Date().toISOString()};
 let testClubs=[], testMembers=[], testPosts=[];
 let notificationRead=null;
@@ -45,6 +47,7 @@ try{
   const url=new URL(route.request().url());
   if(url.hostname==='127.0.0.1')return route.continue();
   if(url.hostname==='eeuugnoccfdkgslvphql.supabase.co'){
+   if(url.pathname==='/auth/v1/token')return testPasswordResponse(route);
    const table=url.pathname.split('/').at(-1),method=route.request().method();
    const json=body=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});
    if(table==='dogsports_user_ids')return json({public_id:'#A000001'});
@@ -72,7 +75,16 @@ try{
      testPosts.unshift({...post,id:'test-post-'+post.result_id,created_at:new Date().toISOString()});
     }
     if(method==='DELETE')testPosts=testPosts.filter(post=>'eq.'+post.id!==url.searchParams.get('id'));
-    return json(method==='GET'?testPosts:[]);
+    if(method!=='GET')return json([]);
+    const disciplines=url.searchParams.get('discipline')?.match(/^in\.\((.*)\)$/)?.[1]?.split(',');
+    const cursor=url.searchParams.get('or')?.match(/created_at\.lt\.([^,]+),and\(created_at\.eq\.[^,]+,id\.lt\.([^)]+)/);
+    const pageRows=testPosts
+      .filter(post=>!disciplines || disciplines.includes(post.discipline))
+      .filter(post=>!cursor || post.created_at<cursor[1] ||
+        (post.created_at===cursor[1] && post.id<cursor[2]))
+      .toSorted((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id))
+      .slice(0,Number(url.searchParams.get('limit')||20));
+    return json(pageRows);
    }
    if(url.pathname.startsWith('/rest/v1/'))return route.fulfill({status:200,contentType:'application/json',body:'[]'});
    if(url.pathname==='/auth/v1/logout')return route.fulfill({status:204,body:''});
@@ -106,14 +118,19 @@ try{
   await page.setViewportSize({width,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Sign-in must fit the viewport');
  }
- // Synthetic cached session tests the UI gate, not Supabase token verification.
- const user={id:'11111111-1111-4111-8111-111111111111',email:'local@example.invalid',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'};
- await page.evaluate(user=>localStorage.setItem('sb-eeuugnoccfdkgslvphql-auth-token',JSON.stringify({access_token:'local-test-token',refresh_token:'local-test-refresh',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user})),user);
- await page.reload();
+ await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:path.join(screenshotDir,'login-390.png')});
+ await signInTestAccount(page);
  const action=name=>page.getByRole('button',{name,exact:true});
+ const hold=label=>page.getByRole('button',{name:`${label} 1,2 s halten`,exact:true});
+ const closeConfirmation=async label=>{
+  await page.getByRole('dialog',{name:label,exact:true}).waitFor();
+  await page.keyboard.press('Escape');
+ };
  const feed=page.getByRole('heading',{name:'Vereinsfeed',exact:true});
  await feed.waitFor();
  await action('Verein finden').waitFor();
+ await action('Erstes Ergebnis erfassen').waitFor();
  assert.equal(await page.locator('.module-choice,.module-placeholder').count(),0);
  console.log('AUTH_GATE_AND_SESSION_OK');
  const checkBrand=async(back=false)=>{
@@ -127,7 +144,7 @@ try{
   await page.waitForTimeout(250);
   await checkBrand();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Home must fit the viewport');
-  await page.screenshot({path:`/tmp/dogsports-home-${width}.png`,fullPage:true});
+  await page.screenshot({path:path.join(screenshotDir,`home-${width}.png`),fullPage:true});
  }
  async function checkNamePill(tab){
   const nav=page.locator('.module-nav');
@@ -188,7 +205,7 @@ try{
      :tab==='Erstellen'?'Ergebnis erfassen':'Ergebnisse';
     await page.getByRole('heading',{name:title,exact:true}).waitFor();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
-    if(width===390)await page.screenshot({path:`/tmp/dogsports-${tab}-${name}.png`});
+    if(width===390)await page.screenshot({path:path.join(screenshotDir,`${tab}-${name}.png`)});
    }
   }
   for(const label of [/Benachrichtigungen öffnen/,/Cloud-Sicherung öffnen/,'Einstellungen']){
@@ -213,7 +230,7 @@ try{
  const editorSize=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,form:document.querySelector('.result-entry-step').getBoundingClientRect().width}));
  assert(editorSize.scroll<=editorSize.width,`horizontal overflow: ${JSON.stringify(editorSize)}`);
  assert(editorSize.form<=editorSize.width && editorSize.form>editorSize.width*0.7,`invalid form width: ${JSON.stringify(editorSize)}`);
- await page.screenshot({path:'/tmp/dogsports-editor-mobile.png'});
+ await page.screenshot({path:path.join(screenshotDir,'editor-mobile.png')});
  const swipe=async(selector,start,end)=>page.locator(selector).evaluate((el,{start,end})=>{
   const send=(type,x,y,ending=false)=>{const t=new Touch({identifier:1,target:el,clientX:x,clientY:y});el.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:ending?[]:[t],changedTouches:[t]}));};
   send('touchstart',start,350);send('touchmove',(start+end)/2,350);send('touchmove',end,350);send('touchend',end,350,true);
@@ -255,7 +272,7 @@ try{
  await page.getByRole('heading',{name:/Unterordnung VDH-VK1/}).waitFor();
  await checkNamePill('Richter');
  console.log('MOBILE_LAYOUT_AND_SWIPE_OK',JSON.stringify(editorSize));
- const reset=action('Bewertung zurücksetzen');
+ const reset=hold('Bewertung zurücksetzen');
  const fault=page.locator('.judge-fault-input input:visible').first();
  await fault.fill('1');
  await choose('IBGH');
@@ -263,8 +280,13 @@ try{
  assert.equal(await fault.inputValue(),'');
  await choose('THS');
  assert.equal(Number((await fault.inputValue()).replace(',','.')),1,'Switching sports must preserve the open rating');
+ await action('Home').click();
+ await action('Richter').click();
+ assert.equal(Number((await fault.inputValue()).replace(',','.')),1,'Switching tabs must preserve the open rating');
  await reset.click();
+ await closeConfirmation('Bewertung zurücksetzen');
  await reset.press('Enter');
+ await closeConfirmation('Bewertung zurücksetzen');
  await reset.focus();
  await page.keyboard.down('Space');
  await page.waitForTimeout(300);
@@ -279,11 +301,19 @@ try{
  await page.waitForTimeout(1300);
  await page.mouse.up();
  assert.equal(Number((await fault.inputValue()).replace(',','.')),1,'Cancelled holds must preserve the rating');
+ assert.equal(await page.getByRole('dialog',{name:'Bewertung zurücksetzen',exact:true}).count(),0);
  await reset.press('Enter',{delay:1400});
  assert.equal(await fault.inputValue(),'');
  await action('Rückgängig').click();
  assert.equal(Number((await fault.inputValue()).replace(',','.')),1);
- console.log('HOLD_PROGRESS_KEYBOARD_AND_CANCELLATION_OK');
+ await reset.press('Enter');
+ const confirmation=page.getByRole('dialog',{name:'Bewertung zurücksetzen',exact:true});
+ await confirmation.getByRole('button',{name:'Abbrechen',exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.trim()),'Abbrechen');
+ await confirmation.getByRole('button',{name:'Bewertung zurücksetzen',exact:true}).click();
+ assert.equal(await fault.inputValue(),'');
+ await action('Rückgängig').click();
+ console.log('HOLD_DIALOG_AND_JUDGE_SESSION_OK');
  await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
  const stamp='2026-05-10T10:00:00Z';
  const result={id:'local-result',date:'2026-05-10',competitionType:'Vereinsprüfung',event:'=1+1',handlerId:'h',dogId:'d',dog:'Local Dog',handler:'Local Handler',className:'FCI-VK3',obedience:55,hurdles:{time:12.03,faults:0},slalom:{time:14.01,faults:4},obstacle:{time:9.44,faults:2},notes:'',createdAt:stamp,updatedAt:stamp};
@@ -342,7 +372,7 @@ try{
  await action('Statistik').click();
  await page.getByText('Statistiken vergleichen ausschließlich',{exact:false}).waitFor();
  await page.waitForTimeout(250);
- await page.screenshot({path:'/tmp/dogsports-swipe-statistics.png'});
+ await page.screenshot({path:path.join(screenshotDir,'swipe-statistics.png')});
  const headingBox=await page.getByRole('heading',{name:'Statistik',exact:true}).boundingBox();
  assert(headingBox);
  const reverseY=Math.round(headingBox.y+headingBox.height/2);
@@ -365,7 +395,7 @@ try{
  console.log('REVERSE_SWIPE_PRESERVES_SCALE',JSON.stringify(scale));
  await page.waitForTimeout(300);
  await resultCard.tap();
- await page.getByRole('heading',{name:'Ergebnis erfassen'}).waitFor();
+ await page.getByRole('heading',{name:'Ergebnis bearbeiten'}).waitFor();
  await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
  console.log('RESULT_CARD_SWIPE_AND_TAP_OK');
  const downloadPromise=page.waitForEvent('download');
@@ -405,15 +435,17 @@ try{
  await page.getByLabel('Vollständiges Ergebnis',{exact:true}).selectOption('local-result');
  await page.getByRole('checkbox').check();
  await page.getByRole('button',{name:'Im Vereinsfeed veröffentlichen',exact:true}).click();
- await page.getByRole('button',{name:'Beitrag zurückziehen',exact:true}).waitFor();
+ await hold('Beitrag zurückziehen').waitFor();
  assert(!JSON.stringify(testPosts).includes('birthDate'));
  assert.equal(testPosts[0].total,278.52);
  await page.waitForTimeout(250);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
- await page.screenshot({path:'/tmp/dogsports-community-mobile.png',fullPage:true});
- const withdraw=action('Beitrag zurückziehen');
+ await page.screenshot({path:path.join(screenshotDir,'community-mobile.png'),fullPage:true});
+ const withdraw=hold('Beitrag zurückziehen');
  await withdraw.tap();
+ await closeConfirmation('Beitrag zurückziehen');
  await withdraw.click({delay:300});
+ await closeConfirmation('Beitrag zurückziehen');
  assert.equal(testPosts.length,1);
  await withdraw.click({delay:1400});
  await action('Rückgängig').click();
@@ -421,8 +453,9 @@ try{
  await withdraw.click({delay:1400});
  await page.getByText('Beitrag zurückgezogen.',{exact:true}).waitFor();
  assert.equal(testPosts.length,0);
- const leave=action('Verein verlassen');
+ const leave=hold('Verein verlassen');
  await leave.click();
+ await closeConfirmation('Verein verlassen');
  assert.equal(testMembers.length,1);
  await leave.press('Space',{delay:1400});
  await action('Rückgängig').click();
@@ -431,43 +464,46 @@ try{
  await page.getByRole('button',{name:'Verein beitreten',exact:true}).waitFor();
  assert.equal(testMembers.length,0);
  await page.getByRole('button',{name:'Verein beitreten',exact:true}).click();
- await page.getByRole('button',{name:'Verein verlassen',exact:true}).waitFor();
+ await hold('Verein verlassen').waitFor();
  console.log('COMMUNITY_CREATE_SHARE_WITHDRAW_LEAVE_JOIN_MOBILE_OK');
 
- await page.getByRole('button',{name:'Zur Startseite',exact:true}).click();
+ await page.getByRole('button',{name:'#Dogsports – Zur Startseite',exact:true}).click();
  await action('Ergebnisse').click();
  await choose('THS');
  await page.getByRole('button',{name:'Im Verein teilen',exact:true}).first().click();
  const shareDialog=page.getByRole('dialog',{name:'Im Verein teilen',exact:true});
- await shareDialog.getByRole('button',{name:'Jetzt teilen',exact:true}).click();
+ await shareDialog.getByRole('button',{name:'Im Vereinsfeed veröffentlichen',exact:true}).click();
  await shareDialog.getByText('Dein Ergebnis wurde im Vereinsfeed veröffentlicht.',{exact:true}).waitFor();
  await shareDialog.getByRole('button',{name:'Fertig',exact:true}).click();
  await page.getByRole('button',{name:'Benachrichtigungen öffnen, 2 ungelesen',exact:true}).click();
  const notifications=page.getByRole('region',{name:'Benachrichtigungen',exact:true});
  await notifications.getByText('Ein neues Mitglied ist dem Verein beigetreten.',{exact:true}).waitFor();
  await notifications.getByText('Ein neues Ergebnis wurde im Verein geteilt.',{exact:true}).waitFor();
- await page.screenshot({path:'/tmp/dogsports-notifications-mobile.png'});
+ await page.screenshot({path:path.join(screenshotDir,'notifications-mobile.png')});
+ await notifications.getByRole('button',{name:'Ungelesen (2)',exact:true}).click();
  await notifications.getByRole('button',{name:'Alle als gelesen markieren',exact:true}).click();
+ await notifications.getByText('Keine ungelesenen Meldungen.').waitFor();
+ await notifications.getByRole('button',{name:'Alle',exact:true}).click();
  await page.getByRole('button',{name:'Benachrichtigungen öffnen, 0 ungelesen',exact:true}).waitFor();
  await checkBrand(true);
  await notifications.getByRole('button',{name:'Zum Vereinsfeed',exact:true}).first().click();
  await feed.waitFor();
  await checkBrand();
- await action('Beitrag zurückziehen').waitFor();
+ await hold('Beitrag zurückziehen').waitFor();
  await page.getByText('278,52 Punkte',{exact:true}).waitFor();
- await page.screenshot({path:'/tmp/dogsports-home-feed.png'});
+ await page.screenshot({path:path.join(screenshotDir,'home-feed.png')});
  await action('Ergebnisse').click();
  await resultCard.tap();
  await page.getByRole('button',{name:/Leistungsdaten/}).click();
  await page.getByRole('button',{name:'Speichern & im Verein teilen',exact:true}).click();
  await shareDialog.waitFor();
- await page.screenshot({path:'/tmp/dogsports-share-mobile.png'});
+ await shareDialog.getByText(/Für aktuelle und künftige Mitglieder von/).waitFor();
+ await page.screenshot({path:path.join(screenshotDir,'share-mobile.png')});
  failNextShare=true;
- await shareDialog.getByRole('button',{name:'Jetzt teilen',exact:true}).click();
+ await shareDialog.getByRole('button',{name:'Im Vereinsfeed veröffentlichen',exact:true}).click();
  await shareDialog.getByRole('alert').waitFor();
  await shareDialog.getByRole('button',{name:'Abbrechen',exact:true}).click();
- await page.getByRole('heading',{name:/Schritt 1:/}).waitFor();
- await page.getByRole('button',{name:'Ergebnisse',exact:true}).click();
+ await page.getByRole('heading',{name:'Ergebnisse',exact:true}).waitFor();
  await page.getByText('1 Datensätze',{exact:true}).waitFor();
  await page.reload();
  await page.getByRole('button',{name:'Benachrichtigungen öffnen, 0 ungelesen',exact:true}).waitFor();
@@ -476,7 +512,7 @@ try{
  await page.getByRole('button',{name:'Einstellungen',exact:true}).click();
  await page.getByText('#A000001',{exact:true}).waitFor();
  await page.getByRole('checkbox',{name:'IBGH anzeigen',exact:true}).uncheck();
- await page.getByRole('button',{name:'Zur Startseite',exact:true}).click();
+ await page.getByRole('button',{name:'#Dogsports – Zur Startseite',exact:true}).click();
  await action('Richter').click();
  await choose('THS');
  assert.equal(await action('IBGH').count(),0);
@@ -492,12 +528,12 @@ try{
  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:undefined});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copiedInvite=text;}}});});
  await page.getByRole('button',{name:'Freunde zur App einladen',exact:true}).click();
  assert.equal(await page.evaluate(()=>window.__copiedInvite),'https://hashtag-dogsports.vercel.app');
- await page.screenshot({path:'/tmp/dogsports-settings-personalization.png',fullPage:true});
- await page.getByRole('button',{name:'Zur Startseite',exact:true}).click();
+ await page.screenshot({path:path.join(screenshotDir,'settings-personalization.png'),fullPage:true});
+ await page.getByRole('button',{name:'#Dogsports – Zur Startseite',exact:true}).click();
  await action('Richter').click();
  await action('IBGH').waitFor();
  await page.getByRole('button',{name:'Profil',exact:true}).click();
- await page.getByRole('tab',{name:'Hunde (1)',exact:true}).click();
+ await page.getByRole('tab',{name:/^Hundeführer/}).press('ArrowRight');
  await page.getByText(/Hund-ID: \+A000001/).waitFor();
  console.log('MODULE_PREFERENCES_INVITE_NATIVE_AND_FALLBACK_IDENTIFIERS_OK');
 
@@ -505,15 +541,18 @@ try{
  const removeDog=action('Local Dog löschen');
  await removeDog.press('Enter',{delay:1400});
  await page.getByText(/Der Hund wird bereits in Ergebnissen verwendet/).waitFor();
- await action('Zur Startseite').click();
+ await action('#Dogsports – Zur Startseite').click();
  await action('Ergebnisse').click();
  await resultCard.tap();
- const removeResult=action('Datensatz löschen');
+ const removeResult=hold('Datensatz löschen');
+ await page.getByText('Weitere Aktionen',{exact:true}).click();
  await removeResult.tap();
+ await closeConfirmation('Datensatz löschen');
  // On step two the delete button overlaps the next view's toast close button.
- await action('Schritt 2 von 3: Prüfungsdaten').click();
+ await action('2 Prüfungsdaten').click();
  await page.getByRole('heading',{name:/Schritt 2:/}).waitFor();
  await page.waitForTimeout(300);
+ await removeResult.scrollIntoViewIfNeeded();
  const rect=await removeResult.boundingBox();
  const touchPoints=[{x:rect.x+rect.width/2,y:rect.y+rect.height/2}];
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});
@@ -529,6 +568,7 @@ try{
  await action('Rückgängig').tap();
  await resultCard.waitFor();
  await resultCard.tap();
+ await page.getByText('Weitere Aktionen',{exact:true}).click();
  await removeResult.press('Enter',{delay:1400});
  await page.getByText('0 Datensätze',{exact:true}).waitFor();
  await action('Meldung schließen').click();
@@ -536,6 +576,7 @@ try{
  await page.setViewportSize({width:320,height:844});
  const removeHandler=action('Local Handler löschen');
  await removeHandler.tap();
+ await closeConfirmation('Local Handler löschen');
  await removeHandler.press('Enter',{delay:1400});
  await page.getByRole('tab',{name:'Hundeführer (0)',exact:true}).waitFor();
  // The entrance animation briefly scales the entire toast below its final hit area.
@@ -547,6 +588,7 @@ try{
  await removeHandler.waitFor();
  await page.getByRole('tab',{name:'Hunde (1)',exact:true}).click();
  await removeDog.tap();
+ await closeConfirmation('Local Dog löschen');
  await removeDog.click({delay:1400});
  await page.getByRole('tab',{name:'Hunde (0)',exact:true}).waitFor();
  await action('Rückgängig').click();
@@ -572,11 +614,11 @@ try{
  const confirmShare=async (label,points)=>{
   await shareDialog.getByText(label,{exact:false}).waitFor();
   await shareDialog.getByText(points,{exact:true}).waitFor();
-  await shareDialog.getByRole('button',{name:'Jetzt teilen'}).click();
+  await shareDialog.getByRole('button',{name:'Im Vereinsfeed veröffentlichen'}).click();
   await shareDialog.getByRole('button',{name:'Fertig'}).click();
  };
  await ibghCard('drei').click();
- await action('Schritt 3 von 3: Leistungsdaten').click();
+ await action('3 Leistungsdaten').click();
  await action('Speichern & im Verein teilen').click();
  await shareDialog.waitFor();
  assert.equal(testPosts.length,1,'Save must wait for consent before publishing');
@@ -585,7 +627,7 @@ try{
  await ibghCard('zwei').locator('..').getByRole('button',{name:'Im Verein teilen'}).click();
  await confirmShare('FCI-IBGH2','100 Punkte');
  await page.setViewportSize({width:1280,height:900});
- const ibghRow=id=>page.getByRole('row',{name:'Prüfung '+id+' bearbeiten',exact:true});
+ const ibghRow=id=>page.getByRole('row').filter({has:action('Bearbeiten: Prüfung '+id)});
  await ibghRow('eins').getByRole('button',{name:'Im Verein teilen'}).click();
  await shareDialog.getByText('0 Punkte',{exact:true}).waitFor();
  await shareDialog.getByRole('button',{name:'Abbrechen'}).click();
@@ -614,8 +656,35 @@ try{
  await page.locator('.feed-post').getByText('94,5 Punkte',{exact:true}).waitFor();
  assert.equal(await page.locator('.feed-post').count(),4);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
- await page.screenshot({path:'/tmp/dogsports-mixed-feed.png',fullPage:true});
+ await page.screenshot({path:path.join(screenshotDir,'mixed-feed.png'),fullPage:true});
  console.log('IBGH_ALL_SHARING_PATHS_AND_MIXED_FEED_OK');
+
+ // The filtered cursor must survive a new head item and equal timestamps.
+ const fixturePosts=Array.from({length:48},(_,index)=>({
+  ...testPosts[0], id:'fixture-'+String(index).padStart(3,'0'),
+  discipline:index%2===0?'FCI-VK3':'FCI-IBGH3', event_name:'Stichprobe '+index,
+  created_at:new Date(Date.UTC(2026,0,1)+Math.floor(index/6)*60000).toISOString(),
+ }));
+ testPosts=fixturePosts;
+ await action('Aktualisieren').click();
+ await page.locator('.feed-post').getByText(/Stichprobe/).first().waitFor();
+ const feedFilter=page.getByRole('group',{name:'Vereinsfeed nach Sportart filtern'});
+ await feedFilter.getByRole('button',{name:'THS',exact:true}).click();
+ await page.locator('.feed-post').getByText(/VDH-VK3/).first().waitFor();
+ await page.waitForFunction(()=>document.querySelectorAll('.feed-post').length===20);
+ assert.equal(await page.locator('.feed-post').getByText(/FCI-IBGH/).count(),0);
+ testPosts=[{...fixturePosts[0],id:'fixture-new',event_name:'Neuer Beitrag',created_at:'2026-03-01T10:00:00Z'},...fixturePosts];
+ await action('Weitere Beiträge laden').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.feed-post').length===24);
+ const thsCards=await page.locator('.feed-post .glass-inset').getByText(/Stichprobe/).allTextContents();
+ assert.equal(new Set(thsCards).size,24);
+ await feedFilter.getByRole('button',{name:'IBGH',exact:true}).click();
+ await page.locator('.feed-post').getByText(/FCI-IBGH3/).first().waitFor();
+ assert.equal(await page.locator('.feed-post').getByText(/VDH-VK3/).count(),0);
+ await action('Weitere Beiträge laden').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.feed-post').length===24);
+ await page.screenshot({path:path.join(screenshotDir,'feed-ibgh.png')});
+ console.log('FILTERED_FEED_CURSOR_OK');
 
  violations.push(...await page.evaluate(()=>window.__cspViolations));
  console.log('CSP',JSON.stringify(violations));
@@ -623,7 +692,7 @@ try{
  assert.deepEqual(violations,[]);assert.deepEqual(errors,[]);
 }catch(error){
  if(page){
-  await page.screenshot({path:'/tmp/dogsports-security-failure.png',fullPage:true}).catch(()=>{});
+  await page.screenshot({path:path.join(screenshotDir,'security-failure.png'),fullPage:true}).catch(()=>{});
   console.error('FAILURE_STATE',await page.evaluate(()=>({text:document.body.innerText.slice(0,2500),surfaceClass:document.querySelector('.app-swipe-surface')?.className,scrollY:window.scrollY})).catch(()=>null));
  }
  throw error;

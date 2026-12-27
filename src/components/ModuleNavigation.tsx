@@ -38,6 +38,10 @@ export function ModuleNavigation({ active, onNavigate }: {
           );
         })}
       </div>
+      <select className="module-nav-compact" aria-label="Navigation"
+        value={active} onChange={(event) => onNavigate(event.target.value as PrimaryTab)}>
+        {PRIMARY_TABS.map(key => <option key={key} value={key}>{destinations[key].label}</option>)}
+      </select>
     </nav>
   );
 }

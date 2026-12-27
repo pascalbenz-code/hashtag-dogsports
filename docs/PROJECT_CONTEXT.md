@@ -43,7 +43,7 @@ Dexie-Datenbank `dogsport`:
 - `syncQueue`: ausstehende Upserts/Löschmarkierungen.
 - `syncMeta`: Benutzerbindung und letzter Sync.
 
-Dexie v5 erzeugte für ältere Ergebnisse additive Profile. Version 6 ergänzte Cloud-Sync. CRUD und Queue-Schreiben erfolgen transaktional. Unvollständige Ergebnisse dürfen ausdrücklich als Entwurf gespeichert werden. Die Prüfungsstufe ordnet jeden Eintrag einer Sportart zu. THS behält den lokalen Schlüssel `dogsport-form-draft`, IBGH verwendet `dogsport-form-draft:ibgh`. Beim Sportwechsel bleibt der angezeigte Schritt erhalten. Beim erneuten Öffnen gilt der gespeicherte Schritt des Eintrags.
+Dexie v5 erzeugte für ältere Ergebnisse additive Profile. Version 6 ergänzte Cloud-Sync. CRUD und Queue-Schreiben erfolgen transaktional. Unvollständige Ergebnisse dürfen ausdrücklich als Entwurf gespeichert werden. Die Prüfungsstufe ordnet jeden Eintrag einer Sportart zu. Neuanlagen werden je Sportart unter `dogsport-form-new:<Sportart>` zwischengespeichert, Änderungen an Bestandsdaten unter `dogsport-form-edit:<Ergebnis-ID>`. Frühere Entwürfe können in der passenden Bestandsbearbeitung geprüft oder, wenn ihnen kein vorhandener Datensatz zugeordnet ist, bewusst unter neuer ID übernommen werden. Die Schreibtransaktion prüft den Vorgang und bei Bearbeitungen die erwartete Version. Beim Sportwechsel bleibt der angezeigte Schritt erhalten. Beim erneuten Öffnen gilt der gespeicherte Schritt des Eintrags.
 
 Supabase speichert alle drei Entitätstypen in `dogsports_records` als JSONB oder Tombstone. Primärschlüssel ist `(user_id, entity_type, record_id)`. RLS erlaubt authentifizierten Benutzern ausschließlich eigene Zeilen. Die lokale Datenbank wird dauerhaft an den ersten angemeldeten Benutzer gebunden, um Kontovermischung zu verhindern. Konflikte werden anhand der Client-Zeitstempel aufgelöst; lokale Queue-Einträge und Löschungen bleiben synchronisierbar. Migration: `supabase/migrations/20261106120000_create_dogsports_records.sql`.
 
@@ -58,7 +58,7 @@ THS-Wizard-Regression und wiederholbarer Selbsttest mit 20 Neuanlagen/Bearbeitun
 - JSON-Backups umfassen alle Sportarten und Profile. Der CSV-Export gilt für die gewählte Sportart.
 - In beiden Sportarten führt die Erfassung von der Zuordnung über die Prüfungsdaten zu den Leistungsdaten. Nutzer können zwischenspeichern und später fortfahren.
 - Wischen nach links führt von Home über Richter, Erstellen und Ergebnisse zur Statistik. Wischen nach rechts geht im Browser-Verlauf zurück. Innerhalb des Formulars wechseln Gesten zunächst die drei Eingabeschritte. Am ersten und letzten Schritt führen sie zum Leistungsrichter bzw. zur Ergebnisliste. Vom linken Rand geht es zurück. Herunterziehen am oberen Seitenrand löst eine Aktualisierung ohne Verlust offener Eingaben aus.
-- Ergebnisbearbeitung wird aus der Ergebnisliste geöffnet; finales Speichern leert die Maske.
+- Bearbeitungen werden aus der Ergebnisliste geöffnet. Nach dem Speichern einer Bearbeitung kehrt die App zur gefilterten Liste zurück. Nach dem Speichern einer Neuanlage erscheint wieder eine leere Maske.
 - Referenzgrafiken für Hürde, Slalom und Hindernislauf sind interaktiv überlagert; hinterlegte Fehler werden rot markiert.
 - System/Hell/Dunkel ist über CSS-Tokens umgesetzt und in `dogsports-theme` gespeichert.
 - Feedback-Center meldet Speichern/Löschen/Profile und neue persönliche beziehungsweise Qualifikations-Erfolge.

@@ -18,7 +18,7 @@ describe("ResultsTransferActions", () => {
     );
     expect(html).toContain('aria-label="JSON-Backup herunterladen"');
     expect(html).toContain('aria-label="CSV-Export herunterladen"');
-    expect(html).toContain('aria-label="JSON-Backup importieren"');
+    expect(html).toContain('aria-label="Import: JSON-Backup importieren"');
     expect(html).toContain('accept="application/json,.json"');
     expect(html.indexOf(">JSON</button>")).toBeLessThan(
       html.indexOf(">CSV</button>"),

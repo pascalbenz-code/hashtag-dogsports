@@ -2,7 +2,7 @@
 
 ## Aktueller Umfang
 
-Home zeigt Beiträge aus den eigenen Vereinen in chronologischer Reihenfolge mit den neuesten zuerst. Der Feed lädt jeweils 20 Beiträge. Über Home und Profil lassen sich Vereine suchen, anlegen und öffnen. Die Namenssuche zeigt bis zu 50 Treffer. Nutzer können einem Verein direkt beitreten und ihn wieder verlassen.
+Home zeigt Beiträge aus den eigenen Vereinen in chronologischer Reihenfolge mit den neuesten zuerst. Der Feed lädt jeweils 20 Beiträge und kann vor der Paginierung nach THS oder IBGH gefiltert werden. Der Cursor kombiniert den Veröffentlichungszeitpunkt mit der Beitrags-ID. Über Home und Profil lassen sich Vereine suchen, anlegen und öffnen. Die Namenssuche zeigt bis zu 50 Treffer. Nutzer können einem Verein direkt beitreten und ihn wieder verlassen.
 
 Mitgliedschaft gehört zum Supabase-Konto, nicht zu einem einzelnen lokalen Hundeführerprofil. Ein Konto kann mehrere Profile verwalten und mehreren Vereinen beitreten. Das Freitextfeld `HandlerProfile.club` bleibt eine Stammdatenangabe und liefert nur Suchvorschläge. Es erteilt keine Zugriffsrechte und löst keinen automatischen Beitritt aus. Eine Community-Mitgliedschaft bestätigt keine offizielle Vereinsmitgliedschaft.
 
@@ -25,7 +25,7 @@ Der Feed zeigt Beiträge aus THS und IBGH in der Reihenfolge ihrer Veröffentlic
 
 ## Direkt teilen und Benachrichtigungen
 
-Bei vollständigen Ergebnissen beider Sportarten öffnet „Im Verein teilen“ in der Übersicht, der Liste und der Desktop-Tabelle einen Dialog mit Zusammenfassung und Vereinsauswahl. Bei genau einem Verein wird dieser vorausgewählt. „Jetzt teilen“ ist die explizite Veröffentlichung. „Speichern & im Verein teilen“ im letzten Erfassungsschritt speichert zuerst lokal, leert das Formular und öffnet denselben Dialog. Abbrechen oder fehlgeschlagenes Teilen verändert das gespeicherte Ergebnis nicht. Doppelte Veröffentlichungen bleiben durch den bestehenden Unique Constraint geschützt.
+Bei vollständigen Ergebnissen beider Sportarten öffnet „Im Verein teilen“ in der Übersicht, der Liste und der Desktop-Tabelle einen Dialog mit Zusammenfassung und Vereinsauswahl. Die Vorschau zeigt Zielverein, sichtbare Felder und Empfängerkreis. Bei genau einem Verein wird dieser vorausgewählt. „Im Vereinsfeed veröffentlichen“ bestätigt die Veröffentlichung. „Speichern & im Verein teilen“ speichert zuerst lokal und öffnet denselben Dialog. Abbrechen oder fehlgeschlagenes Teilen verändert das gespeicherte Ergebnis nicht. Doppelte Veröffentlichungen bleiben durch den bestehenden Unique Constraint geschützt.
 
 Die globale Glocke zeigt die Zahl ungelesener Meldungen sowie die letzten 50 Ereignisse. Server-Trigger erzeugen `post_created` und `member_joined`; bestehende Beiträge/Mitgliedschaften werden nicht rückwirkend gemeldet. Keine Meldungen für eigene Aktionen. RLS erlaubt Ereignisse nur aktuellen Mitgliedern und ab dem in der Mitgliedschaft gespeicherten Beitrittszeitpunkt. Ausgetretene Mitglieder verlieren den Zugriff. Zurückgezogene Beiträge entfernen ihr Ereignis über den Fremdschlüssel.
 

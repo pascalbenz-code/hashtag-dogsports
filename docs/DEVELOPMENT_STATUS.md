@@ -22,6 +22,10 @@ Stand nach der Modulfusion, Branch `feature/ui-ux-modernization`. Die konkrete P
 
 ## Letzte relevante Änderungen
 
+Phase B aus dem UI/UX-Audit auf `dd4f493` trennt Neuanlage, lokale Bearbeitungsentwürfe und gespeicherte Datensätze. Bei einer zwischenzeitlichen Änderung wählt der Nutzer zwischen der aktuellen Version und dem eigenen Entwurf. Dezimalstellen in manuellen Fehlerpunkten bleiben erhalten. Lokale Speicherung, offene Änderungen und der letzte Cloud-Abgleich werden getrennt angezeigt. Laufende Richterwertungen bleiben während der Sitzung beim Tabwechsel verfügbar.
+
+Die Ergebnisliste rendert je Bildschirmgröße eine Darstellung mit zunächst 40 Treffern und erhält Filter und Position bei der Rückkehr. Die Desktop-Tabelle bietet einen Bearbeiten-Button. Profil-Tabs unterstützen Pfeiltasten. Halteaktionen bieten zusätzlich einen Bestätigungsdialog. Prognosen erscheinen als eigene Diagrammreihe. Der Vereinsfeed lässt sich nach Sportart filtern. Die Teilen-Vorschau nennt den Zielverein, Benachrichtigungen lassen sich auf ungelesene Ereignisse einschränken.
+
 Vollständige IBGH-Ergebnisse lassen sich nach Bestätigung aus dem Vereinsfeed, der Ergebnisübersicht, der Liste oder beim Speichern teilen. Die Supabase-Migration `20261226184306_allow_ibgh_club_posts.sql` wurde angewendet. Sie erlaubt FCI-IBGH1/2/3 mit 0 bis 100 Punkten. Bereits gespeicherte Ergebnisse werden durch die Migration nicht veröffentlicht.
 
 Die Modulfusion ersetzt die früheren Modulkacheln durch eine Sportauswahl im aktuellen Tab. Die Kopfzeile zeigt #Dogsports und nur für Benachrichtigungen, Cloud und Einstellungen einen Zurück-Pfeil. Die Prüfung umfasst 401 Tests in 47 Dateien, Lint, Produktionsbuild und beide Chromium-Tests mit simulierten Cloud-Daten. Der Test für den Editor prüft zusätzlich zu den 20 THS-Neuanlagen und Änderungen den Sportwechsel im Formular, getrennte Entwürfe und die IBGH-Statistik nach dem Speichern.

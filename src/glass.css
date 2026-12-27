@@ -215,6 +215,8 @@ label:not(.judge-rule-toggle) > input[type="checkbox"] { width: 1.125rem; height
 .result-entry-progress { padding: 5px; border-radius: 999px; }
 .result-entry-step :is(input, select, textarea) { scroll-margin-block: 2rem 6rem; }
 .judge-levels, .result-entry-progress ol { --columns: 3; }
+.feed-sport-filter { --columns: 3; }
+.feed-sport-filter:has(> .active:nth-child(3)) { --selected: 2; }
 :is(.profile-tabs, .judge-levels, .community-tabs, .result-entry-progress ol):has(> .active:nth-child(2)) { --selected: 1; }
 :is(.judge-levels, .result-entry-progress ol):has(> .active:nth-child(3)) { --selected: 2; }
 :is(.profile-tabs, .judge-levels, .community-tabs, .result-entry-progress ol)::before {
@@ -231,6 +233,8 @@ label:not(.judge-rule-toggle) > input[type="checkbox"] { width: 1.125rem; height
   transition: transform var(--slide);
 }
 .result-entry-progress ol::before { inset: 0 auto 0 0; width: calc(100% / var(--columns)); }
+.result-entry-progress[data-motion="tap"] ol::before,
+.result-entry-progress[data-motion="tap"] li { transition: none; }
 :is(.profile-tabs, .judge-levels, .community-tabs) > button, .result-entry-progress button {
   min-height: 44px;
   font-size: .875rem;

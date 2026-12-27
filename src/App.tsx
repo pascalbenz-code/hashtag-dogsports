@@ -3,9 +3,12 @@ import {
   Suspense,
   Activity,
   useEffect,
+  useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -40,6 +43,7 @@ import type {
   CompetitionResult,
   CompetitionType,
   Qualification,
+  ScoreBreakdown,
 } from "./domain/types";
 import { Button } from "./components/ui/button";
 import { HoldToConfirmButton } from "./components/ui/HoldToConfirmButton";
@@ -48,7 +52,6 @@ import { LocaleNumberInput } from "./components/LocaleNumberInput";
 import { HurdleFaultDetails } from "./components/HurdleFaultDetails";
 import { SlalomFaultDetails } from "./components/SlalomFaultDetails";
 import { ObstacleFaultDetails } from "./components/ObstacleFaultDetails";
-import { ProfilesManager } from "./components/ProfilesManager";
 import { ShareResultDialog } from "./components/ShareResultDialog";
 import { ModuleNavigation } from "./components/ModuleNavigation";
 import { useNotifications } from "./hooks/useNotifications";
@@ -109,11 +112,17 @@ import {
 } from "./domain/appNavigation";
 import {
   clearResultFormStep,
-  loadNewResultForm,
+  createBlankResult,
+  createDraftStorage,
   loadResultFormStep,
-  resetResultForm,
   draftKey,
+  newDraftKey,
+  editDraftKey,
+  readResultDraft,
+  removeResultDraft,
   saveResultFormStep,
+  writeResultDraft,
+  type DraftStorage,
   type ResultFormStep,
 } from "./domain/resultForm";
 import { detectResultAchievements } from "./domain/resultAchievements";
@@ -124,6 +133,8 @@ import {
 
 const PerformanceChart = lazy(() => import("./components/PerformanceChart"));
 const Community = lazy(() => import("./components/Community").then(({ Community }) => ({ default: Community })));
+const ProfilesManager = lazy(() => import("./components/ProfilesManager")
+  .then(({ ProfilesManager }) => ({ default: ProfilesManager })));
 const JudgeForm = lazy(() =>
   import("./components/JudgeForm").then(({ JudgeForm }) => ({
     default: JudgeForm,
@@ -198,7 +209,16 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
     try { localStorage.setItem(dashboardPreferenceKey(accountId),JSON.stringify(next)); setPreferenceError(''); }
     catch { setPreferenceError('Die Auswahl gilt für diese Sitzung, konnte aber auf diesem Gerät nicht gespeichert werden.'); }
   };
-  const results = useLiveQuery(() => db.results.toArray(), []) ?? EMPTY_RESULTS;
+  const storedResults = useLiveQuery(() => db.results.toArray(), []);
+  const results = storedResults ?? EMPTY_RESULTS;
+  const [draftStorage] = useState(createDraftStorage);
+  const [resultLists, setResultLists] = useState({ ths: defaultResultsList, ibgh: defaultResultsList });
+  const resultReturn = useRef<Partial<Record<SportModule, { id: string; top: number }>>>({});
+  const consumeResultReturn = useCallback((sport: SportModule) => {
+    const target = resultReturn.current[sport];
+    delete resultReturn.current[sport];
+    return target;
+  }, []);
   const handlers =
     useLiveQuery(() => db.handlers.orderBy("name").toArray(), []) ??
     EMPTY_HANDLERS;
@@ -225,6 +245,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
     useState<ViewTransitionDirection>("lateral");
   const [homeVersion, setHomeVersion] = useState(0);
   const { tab, panel } = view;
+  const [judgeOpened, setJudgeOpened] = useState(false);
   const available = DASHBOARD_MODULES.filter(m => !hiddenModules.includes(m.id));
   const sport = hiddenModules.includes(view.sportModule)
     ? available[0]?.id : view.sportModule;
@@ -240,6 +261,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
     const handlePopState = (event: PopStateEvent) => {
       if (!isAppHistoryState(event.state)) return;
       const next = event.state;
+      if (next.tab === "judge") setJudgeOpened(true);
       setTransitionDirection(next.index < viewIndex.current ? "backward" : "forward");
       viewIndex.current = next.index;
       setView(next);
@@ -263,6 +285,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
     window.history[replace ? "replaceState" : "pushState"](next, "");
     viewIndex.current = next.index;
     runViewTransition(direction, () => {
+      if (next.tab === "judge") setJudgeOpened(true);
       setTransitionDirection(direction);
       setView(next);
     });
@@ -277,7 +300,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
     } = {},
   ) => {
     if (next === "dashboard") setHomeVersion(n => n + 1);
-    if (tab === next && !panel && !result && !view.discoverClubs) {
+    if (tab === next && !panel && !result && !view.editingId && !view.discoverClubs) {
       window.scrollTo({ top: 0 });
       return;
     }
@@ -287,7 +310,12 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
       replace || !!panel,
     );
   };
-  const open = (result?: CompetitionResult) => navigate("new", { result });
+  const open = (result?: CompetitionResult) => {
+    if (result && sport && tab === "results")
+      resultReturn.current[sport] = { top: window.scrollY, id: result.id };
+    navigate("new", { result });
+  };
+  const closeEditor = () => navigate("results", { replace: true });
   const goHome = () => navigate("dashboard");
   const findClub = () => navigate("dashboard", { discoverClubs: true });
   const goBack = () => {
@@ -332,7 +360,7 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
             <ArrowLeft aria-hidden="true" />
           </button>
         )}
-        <button type="button" className="header-brand-button" onClick={goHome} aria-label="Zur Startseite">
+        <button type="button" className="header-brand-button" onClick={goHome} aria-label="#Dogsports – Zur Startseite">
           <span className="brand"><b>#</b>Dogsports</span>
         </button>
         <ModuleNavigation active={primaryTab(tab)} onNavigate={next => navigate(next)} />
@@ -341,10 +369,10 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
             onClick={() => togglePanel("notifications")} />
           <button
             type="button"
-            className={`header-cloud-button ${panel === "cloud" ? "active" : ""} ${cloud.status}`}
+            className={`header-cloud-button ${panel === "cloud" ? "active" : ""} ${cloud.status === "synced" && cloud.pendingCount ? "idle" : cloud.status}`}
             onClick={() => togglePanel("cloud")}
             aria-pressed={panel === "cloud"}
-            aria-label={`Cloud-Sicherung öffnen, ${cloud.pendingCount} Änderung(en) warten`}
+            aria-label={`Cloud-Sicherung öffnen${cloud.online ? "" : ", offline"}, ${cloud.pendingCount} ausstehend`}
             title="Cloud-Sicherung"
           >
             <Cloud aria-hidden="true" />
@@ -387,14 +415,17 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
                 <Suspense fallback={<Card>Vereinsfeed wird geladen …</Card>}>
                   <Community key={homeVersion} refreshVersion={refreshVersion} userId={accountId}
                     discoverClubs={view.discoverClubs} results={results}
+                    createResult={() => open()}
                     suggestedClubs={[...new Set(handlers.map(h => h.club.trim()).filter(Boolean))]} />
                 </Suspense>
               )}
               {tab === "profiles" && (
                 <>
                   <Button variant="secondary" onClick={findClub}><UsersRound /> Verein suchen oder beitreten</Button>
-                  <ProfilesManager handlers={handlers} dogs={dogs} userCode={identifiers.userId}
-                    dogCodes={identifiers.dogs} identifierError={identifierError} />
+                  <Suspense fallback={<Hint text="Profile werden geladen …" />}>
+                    <ProfilesManager handlers={handlers} dogs={dogs} userCode={identifiers.userId}
+                      dogCodes={identifiers.dogs} identifierError={identifierError} />
+                  </Suspense>
                 </>
               )}
               {isSportTab(tab) && (sport ? (
@@ -422,24 +453,44 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
               ))}
               {sport && tab === "results" && (
                 <Results sport={sport} results={bySport[sport]} allResults={results}
-                  handlers={handlers} dogs={dogs} open={open} share={setShareResult} create={() => open()} />
+                  handlers={handlers} dogs={dogs}
+                  list={resultLists[sport]}
+                  updateList={changes => setResultLists(old => ({ ...old, [sport]: { ...old[sport], ...changes } }))}
+                  consumeResultReturn={consumeResultReturn}
+                  open={open} share={setShareResult} create={() => open()} />
               )}
-              {sport && tab === "new" && (
-                <Editor sport={sport} initial={bySport[sport].find(r => r.id === view.editingId)}
-                  close={() => navigate("results", { replace: true })}
-                  handlers={handlers} dogs={dogs} results={bySport[sport]}
-                  manageProfiles={() => navigate("profiles")}
-                  previousPage={() => navigate("judge")}
-                  nextPage={() => navigate("results")}
-                  share={setShareResult}
-                />
-              )}
+              {sport && tab === "new" && (() => {
+                if (!storedResults) return <Hint text="Ergebnisdaten werden geladen …" />;
+                const initial = view.editingId
+                  ? bySport[sport].find(result => result.id === view.editingId)
+                  : undefined;
+                if (view.editingId && !initial) return (
+                  <Card className="space-y-3">
+                    <p>Dieses Ergebnis ist nicht mehr verfügbar.</p>
+                    <Button type="button" onClick={closeEditor}>Zur Ergebnisliste</Button>
+                  </Card>
+                );
+                return (
+                  <Editor key={view.editingId ?? "new-result"} sport={sport} initial={initial}
+                    close={closeEditor}
+                    handlers={handlers} dogs={dogs} results={bySport[sport]}
+                    draftStorage={draftStorage}
+                    openSavedDraft={id => changeView({ editingId: id }, "lateral", true)}
+                    manageProfiles={() => navigate("profiles")}
+                    previousPage={() => navigate("judge")}
+                    nextPage={() => navigate("results")}
+                    share={setShareResult}
+                  />
+                );
+              })()}
               {sport && tab === "stats" && (
                 <Statistics sport={sport} results={bySport[sport]} />
               )}
-              {sport && tab === "judge" && (
-                <div>
-                  {available.map(({ id }) => (
+            </div>
+            {(judgeOpened || tab === "judge") && (
+              <Activity mode={tab === "judge" && sport ? "visible" : "hidden"}>
+                <div className="mt-4">
+                  {DASHBOARD_MODULES.map(({ id }) => (
                     <Activity key={id} mode={sport === id ? "visible" : "hidden"}>
                       <Suspense fallback={<Hint text="Leistungsrichter wird geladen …" />}>
                         {id === "ths" ? <JudgeForm /> : <IbghJudgeForm />}
@@ -447,8 +498,8 @@ function AuthenticatedApp({ cloud }: { cloud: CloudSyncController }) {
                     </Activity>
                   ))}
                 </div>
-              )}
-            </div>
+              </Activity>
+            )}
           </div>
         </Activity>
       </main>
@@ -573,6 +624,17 @@ const defaultFilters: ResultFilters = {
   includeDrafts: true,
   sort: "date-desc",
 };
+const RESULTS_PAGE_SIZE = 40;
+const defaultResultsList = { filters: defaultFilters, limit: RESULTS_PAGE_SIZE, filtersExpanded: false };
+type ResultsListState = typeof defaultResultsList;
+const resultsTableQuery = "(min-width: 48rem)";
+const subscribeResultsTable = (onChange: () => void) => {
+  const query = window.matchMedia(resultsTableQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const matchesResultsTable = () => window.matchMedia(resultsTableQuery).matches;
+const resultsTableServerSnapshot = () => false;
 
 function Results({
   sport,
@@ -581,6 +643,9 @@ function Results({
   results,
   handlers,
   dogs,
+  list,
+  updateList,
+  consumeResultReturn,
   open,
   share,
 }: {
@@ -590,14 +655,39 @@ function Results({
   results: CompetitionResult[];
   handlers: HandlerProfile[];
   dogs: DogProfile[];
+  list: ResultsListState;
+  updateList: (changes: Partial<ResultsListState>) => void;
+  consumeResultReturn: (sport: SportModule) => { id: string; top: number } | undefined;
   open: (r?: CompetitionResult) => void;
   share: (r: CompetitionResult) => void;
 }) {
-  const [filters, setFilters] = useState({ ths: defaultFilters, ibgh: defaultFilters });
-  const f = filters[sport];
-  const setF = (next: ResultFilters) => setFilters({ ...filters, [sport]: next });
-  const shown = useMemo(() => filterAndSort(results, f), [results, f]),
-    bests = useMemo(() => bestIds(results), [results]);
+  const f = list.filters;
+  const setF = (filters: ResultFilters) => updateList({ filters, limit: RESULTS_PAGE_SIZE });
+  const desktopTable = useSyncExternalStore(subscribeResultsTable, matchesResultsTable, resultsTableServerSnapshot);
+  const readScore = useMemo(() => {
+    const scores = new Map(results.map(result => [result.id, calculateScore(result)]));
+    return (result: CompetitionResult) => scores.get(result.id) ?? calculateScore(result);
+  }, [results]);
+  const shown = useMemo(() => filterAndSort(results, f, readScore), [results, f, readScore]);
+  const bests = useMemo(() => bestIds(results, readScore), [results, readScore]);
+  const visible = shown.slice(0, list.limit);
+  const activeFilters = [
+    f.className !== "all" ? CLASS_LABELS[f.className] : "",
+    f.qualification !== "all" ? `Qualifikation: ${f.qualification}` : "",
+    f.includeDrafts ? "" : "Nur vollständige Ergebnisse",
+    f.sort === "date-desc" ? "" : f.sort === "date-asc" ? "Datum aufsteigend"
+      : f.sort === "score-desc" ? "Beste zuerst" : "Schwächste zuerst",
+  ].filter(Boolean);
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const target = consumeResultReturn(sport);
+      if (!target) return;
+      window.scrollTo({ top: target.top, behavior: "instant" });
+      document.querySelector<HTMLElement>(`[data-result-id="${CSS.escape(target.id)}"]`)
+        ?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sport, consumeResultReturn]);
   const [showOverview, setShowOverview] = useState(false);
   const [importState, setImportState] = useState<ImportState | null>(null);
   const importError = (error: unknown) =>
@@ -645,90 +735,63 @@ function Results({
           {showOverview && <ResultOverview sport={sport} results={results} open={open} share={share} />}
         </details>
       )}
-      <Card className="space-y-3">
-        <label className="result-search">
-          <Search size={19} aria-hidden="true" />
-          <input
-            type="search"
-            className="control"
-            aria-label="Turnier, Hundeführer oder Hund suchen"
-            placeholder="Turnier, Hundeführer oder Hund suchen"
-            value={f.query}
-            onChange={(e) => setF({ ...f, query: e.target.value })}
-          />
+      <Card className="result-search-panel">
+        <label className="field">
+          <span>Ergebnisse suchen</span>
+          <div className="result-search">
+            <Search size={19} aria-hidden="true" />
+            <input type="search" className="control" placeholder="Turnier, Name oder Hund"
+              value={f.query} onChange={event => setF({ ...f, query: event.target.value })} />
+          </div>
         </label>
-        <div className="result-filters grid grid-cols-2 gap-2 md:grid-cols-4">
-          <select
-            className="control"
-            aria-label="Disziplin"
-            value={f.className}
-            onChange={(e) =>
-              setF({
-                ...f,
-                className: e.target.value as ResultFilters["className"],
-              })
-            }
-          >
-            <option value="all">Alle Disziplinen</option>
-            {classesForSport(sport).map((value) => (
-              <option value={value} key={value}>{CLASS_LABELS[value]}</option>
-            ))}
-          </select>
-          <select
-            className="control"
-            aria-label="Qualifikation"
-            disabled={sport === "ibgh"}
-            value={f.qualification}
-            onChange={(e) =>
-              setF({
-                ...f,
-                qualification: e.target.value as ResultFilters["qualification"],
-              })
-            }
-          >
-            <option value="all">{sport === "ibgh" ? "Keine Qualis" : "Alle Qualis"}</option>
-            <option value="promotion-vk2">Aufstieg-VK2</option>
-            <option value="promotion-vk3">Aufstieg-VK3</option>
-            <option value="swhv">swhv</option>
-            <option value="dhv">dhv</option>
-            <option value="vdh">VDH</option>
-          </select>
-          <select
-            className="control"
-            aria-label="Sortierung"
-            value={f.sort}
-            onChange={(e) =>
-              setF({ ...f, sort: e.target.value as ResultFilters["sort"] })
-            }
-          >
-            <option value="date-desc">Datum ↓</option>
-            <option value="date-asc">Datum ↑</option>
-            <option value="score-desc">Bestes Ergebnis zuerst</option>
-            <option value="score-asc">Schwächstes Ergebnis zuerst</option>
-          </select>
-          <label className="flex items-center gap-2 glass-inset px-3 text-sm">
-            <input
-              type="checkbox"
-              checked={f.includeDrafts}
-              onChange={(e) => setF({ ...f, includeDrafts: e.target.checked })}
-            />
-            Entwürfe
-          </label>
-        </div>
+        <details open={list.filtersExpanded} onToggle={event => {
+          const open = event.currentTarget.open;
+          if (open !== list.filtersExpanded) updateList({ filtersExpanded: open });
+        }}>
+          <summary className="result-filter-summary">Filter{activeFilters.length ? ` (${activeFilters.length})` : ""}</summary>
+          <div className="result-filters grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Field label="Disziplin">
+              <select className="control" value={f.className} onChange={event =>
+                setF({ ...f, className: event.target.value as ResultFilters["className"] })}>
+                <option value="all">Alle Disziplinen</option>
+                {classesForSport(sport).map(value => <option value={value} key={value}>{CLASS_LABELS[value]}</option>)}
+              </select>
+            </Field>
+            {sport === "ths" && (
+              <Field label="Qualifikation">
+                <select className="control" value={f.qualification} onChange={event =>
+                  setF({ ...f, qualification: event.target.value as ResultFilters["qualification"] })}>
+                  <option value="all">Alle Qualifikationen</option>
+                  <option value="promotion-vk2">Aufstieg-VK2</option>
+                  <option value="promotion-vk3">Aufstieg-VK3</option>
+                  <option value="swhv">swhv</option>
+                  <option value="dhv">dhv</option>
+                  <option value="vdh">VDH</option>
+                </select>
+              </Field>
+            )}
+            <Field label="Sortierung">
+              <select className="control" value={f.sort} onChange={event =>
+                setF({ ...f, sort: event.target.value as ResultFilters["sort"] })}>
+                <option value="date-desc">Datum ↓</option>
+                <option value="date-asc">Datum ↑</option>
+                <option value="score-desc">Bestes Ergebnis zuerst</option>
+                <option value="score-asc">Schwächstes Ergebnis zuerst</option>
+              </select>
+            </Field>
+            <label className="flex items-center gap-2 glass-inset px-3 text-sm">
+              <input type="checkbox" checked={f.includeDrafts} onChange={event =>
+                setF({ ...f, includeDrafts: event.target.checked })} />
+              Entwürfe anzeigen
+            </label>
+          </div>
+          {(activeFilters.length > 0 || f.query) && <Button type="button" variant="ghost" onClick={() => setF(defaultFilters)}>Filter zurücksetzen</Button>}
+        </details>
+        {activeFilters.length > 0 && <p className="text-sm text-muted">{activeFilters.join(" · ")}</p>}
       </Card>
-      <p className="text-sm text-muted">{shown.length} Datensätze</p>
-      <div className="space-y-3 md:hidden">
-        {shown.map((r) => (
-          <ResultCard
-            key={r.id}
-            result={r}
-            onClick={() => open(r)}
-            onShare={() => share(r)}
-            best={bests.total.has(r.id)}
-          />
-        ))}
-      </div>
-      <div className="results-table hidden overflow-x-auto md:block">
+      <p className="text-sm text-muted" role="status">{shown.length} Datensätze</p>
+      {desktopTable ? (
+        <div className="results-table overflow-x-auto" role="region" aria-label="Ergebnistabelle" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -751,29 +814,24 @@ function Results({
                 ...(sport === "ths" ? ["Qualifikationen"] : []),
                 "Status",
               ].map((x, i) => (
-                <th key={i}>{x}</th>
+                <th key={i} scope="col">{x}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => {
-              const s = calculateScore(r);
+            {visible.map((r) => {
+              const s = readScore(r);
               return (
-                <tr
-                  key={r.id}
-                  tabIndex={0}
-                  onClick={() => open(r)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      open(r);
-                    }
-                  }}
-                  aria-label={`${r.event || "Unbenannter Entwurf"} bearbeiten`}
-                >
+                <tr key={r.id}>
                   <td>{dFmt(r.date)}</td>
                   <td>{r.handler} / {r.dog}</td>
-                  <td>{r.event}</td>
+                  <td>
+                    <div className="result-event-name">{r.event || "Unbenannter Entwurf"}</div>
+                    <Button type="button" size="sm" variant="ghost" data-result-id={r.id}
+                      aria-label={`Bearbeiten: ${r.event || "Unbenannter Entwurf"}`} onClick={() => open(r)}>
+                      Bearbeiten
+                    </Button>
+                  </td>
                   <td>{CLASS_LABELS[r.className]}</td>
                   {sport === "ths" && <>
                   <td>{additionalResultSummary(r)}</td>
@@ -827,8 +885,7 @@ function Results({
                   <td>
                     <Status score={s} />
                     {s.complete && (
-                      <Button size="sm" variant="secondary" onClick={e => { e.stopPropagation(); share(r); }}
-                        onKeyDown={e => e.stopPropagation()}><Share2 size={16} /> Im Verein teilen</Button>
+                      <Button type="button" size="sm" variant="secondary" onClick={() => share(r)}><Share2 size={16} /> Im Verein teilen</Button>
                     )}
                   </td>
                 </tr>
@@ -837,6 +894,19 @@ function Results({
           </tbody>
         </table>
       </div>
+      ) : (
+        <div className="space-y-3">
+          {visible.map(result => (
+            <ResultCard key={result.id} result={result} score={readScore(result)}
+              onClick={() => open(result)} onShare={() => share(result)} best={bests.total.has(result.id)} />
+          ))}
+        </div>
+      )}
+      {visible.length < shown.length && (
+        <Button type="button" variant="secondary" onClick={() => updateList({ limit: list.limit + RESULTS_PAGE_SIZE })}>
+          Weitere Ergebnisse laden ({visible.length} von {shown.length})
+        </Button>
+      )}
       {!shown.length && (
         <Card className="empty-actions">
           <h3>{results.length ? "Keine Treffer" : "Dein erstes Ergebnis"}</h3>
@@ -894,165 +964,157 @@ interface EditorProps {
   handlers: HandlerProfile[];
   dogs: DogProfile[];
   results: CompetitionResult[];
+  draftStorage: DraftStorage;
+  openSavedDraft: (id: string) => void;
   manageProfiles: () => void;
   share: (r: CompetitionResult) => void;
 }
 
-// The active step belongs to the screen. Only the draft and its input state
-// are replaced when the user changes sport in the middle of the wizard.
-function Editor(props: EditorProps) {
-  const [step, setStepState] = useState<ResultFormStep>(() =>
-    loadResultFormStep(props.initial?.id ?? loadNewResultForm(props.sport).id),
+function readEditorDraft({ initial, sport, draftStorage, results }: EditorProps) {
+  const draft = readResultDraft(
+    initial ? editDraftKey(initial.id) : newDraftKey(sport), sport, draftStorage,
   );
+  if (initial) return draft?.id === initial.id ? draft : null;
+  return draft && !results.some(result => result.id === draft.id) ? draft : null;
+}
+
+function Editor(props: EditorProps) {
+  const [step, setStepState] = useState<ResultFormStep>(() => {
+    const id = props.initial?.id ?? readEditorDraft(props)?.id;
+    return id ? loadResultFormStep(id, props.draftStorage) : 1;
+  });
   return <EditorForm key={props.sport} {...props} step={step} setStepState={setStepState} />;
 }
 
-function EditorForm({
-  step,
-  setStepState,
-  previousPage,
-  nextPage,
-  initial,
-  sport,
-  close,
-  handlers,
-  dogs,
-  results,
-  manageProfiles,
-  share,
-}: EditorProps & {
+function EditorForm(props: EditorProps & {
   step: ResultFormStep;
   setStepState: (step: ResultFormStep) => void;
 }) {
+  const {
+    step, setStepState, previousPage, nextPage, initial, sport, close, handlers,
+    dogs, results, draftStorage, openSavedDraft, manageProfiles, share,
+  } = props;
+  const legacyKey = draftKey(sport);
+  const localKey = initial ? editDraftKey(initial.id) : newDraftKey(sport);
+  const [legacy, setLegacy] = useState(() => {
+    const draft = readResultDraft(legacyKey, sport, draftStorage);
+    if (!draft) return null;
+    if (initial) return draft.id === initial.id ? draft : null;
+    // The old slot also held edits and deleted results. Only a deliberate
+    // restore can copy an unmatched snapshot, always under a new ID.
+    return !results.some(result => result.id === draft.id) &&
+      (draft.event || draft.handlerId || draft.dogId || draft.notes ||
+        draft.obedience !== null || draft.ibghPoints != null ||
+        [draft.hurdles, draft.slalom, draft.obstacle, draft.obstacle2]
+          .some(run => run?.time != null || run?.faults != null))
+      ? draft : null;
+  });
+  const [draft, setDraft] = useState(() => readEditorDraft(props));
   const [form, setFormState] = useState(() => {
-      const entry = initial ?? loadNewResultForm(sport);
-      const profile = handlers.find((item) => item.id === entry.handlerId);
-      return profile
-        ? {
-            ...entry,
-            handlerBirthDate: entry.handlerBirthDate || profile.birthDate,
-            handlerGender: entry.handlerGender || profile.gender,
-          }
-        : entry;
-    }),
-    [stepDirection, setStepDirection] = useState<"forward" | "backward">(
-      "forward",
-    ),
-    [isSaving, setIsSaving] = useState(false),
-    score = calculateScore(form);
+    const entry = draft ?? initial ?? createBlankResult({ sport });
+    const profile = handlers.find(item => item.id === entry.handlerId);
+    return profile ? {
+      ...entry,
+      handlerBirthDate: entry.handlerBirthDate || profile.birthDate,
+      handlerGender: entry.handlerGender || profile.gender,
+    } : entry;
+  });
+  const [stepMotion, setStepMotion] = useState<"tap" | "forward" | "backward">("tap");
+  const [isSaving, setIsSaving] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
+  const score = calculateScore(form);
   const { notify } = useFeedback();
-  const persisted = useLiveQuery(() => db.results.get(form.id), [form.id]);
   const formRef = useRef(form);
   const stepRef = useRef(step);
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const saving = useRef(false);
+  const visible = useRef(false);
   const formUndo = useFormUndo();
-  const setForm: ResultSetter = (change) => {
-    const next = typeof change === "function" ? change(form) : change;
-    formUndo.invalidate();
-    const runs = ["hurdles", "slalom", "obstacle", "obstacle2"] as const;
-    if (form.className === next.className && runs.some(key =>
-      (next[key]?.faultDetails?.length ?? 0) < (form[key]?.faultDetails?.length ?? 0)
-    )) {
-      formUndo.offer("Detailfehler entfernt", () => setFormState(form));
-    }
+  const conflict = Boolean(initial && form.updatedAt !== initial.updatedAt);
+
+  useLayoutEffect(() => {
+    visible.current = true;
+    return () => { visible.current = false; };
+  }, []);
+
+  const setForm = (next: CompetitionResult) => {
+    formRef.current = next;
     setFormState(next);
   };
-  const persistLocalDraft = (value: CompetitionResult) => {
-    try {
-      localStorage.setItem(draftKey(sportForClass(value.className)), JSON.stringify(value));
-    } catch {
-      // IndexedDB remains available for explicitly saved drafts. A blocked
-      // localStorage must not make the editor unusable.
-    }
+  const saveLocalDraft = (value: CompetitionResult) => {
+    setForm(value);
+    setDraft(value);
+    const stored = writeResultDraft(draftStorage, localKey, value);
+    setStorageWarning(!stored);
+    saveResultFormStep(value.id, stepRef.current, draftStorage);
+    return stored;
   };
-  const changeStep = (next: ResultFormStep) => {
-    setStepDirection(next > stepRef.current ? "forward" : "backward");
+  const updateForm: ResultSetter = (change) => {
+    const previous = formRef.current;
+    const next = typeof change === "function" ? change(previous) : change;
+    formUndo.invalidate();
+    const runs = ["hurdles", "slalom", "obstacle", "obstacle2"] as const;
+    if (previous.className === next.className && runs.some(key =>
+      (next[key]?.faultDetails?.length ?? 0) < (previous[key]?.faultDetails?.length ?? 0)
+    )) {
+      formUndo.offer("Detailfehler entfernt", () => saveLocalDraft(previous));
+    }
+    saveLocalDraft(next);
+  };
+  const changeStep = (next: ResultFormStep, swipe = false) => {
+    setStepMotion(swipe ? next > stepRef.current ? "forward" : "backward" : "tap");
     stepRef.current = next;
     setStepState(next);
-    saveResultFormStep(formRef.current.id, next);
+    saveResultFormStep(formRef.current.id, next, draftStorage);
     window.requestAnimationFrame(() => stepHeading.current?.focus());
   };
   const swipeHandlers = useStepSwipe({
     step,
-    onStepChange: changeStep,
+    onStepChange: next => changeStep(next, true),
     onPreviousPage: previousPage,
     onNextPage: nextPage,
     disabled: isSaving,
   });
 
-  useEffect(() => {
-    const timer = setTimeout(
-      () => persistLocalDraft(form),
-      400,
-    );
-    return () => clearTimeout(timer);
-  }, [form]);
-  useEffect(() => {
-    formRef.current = form;
-  }, [form]);
-  useEffect(() => {
-    stepRef.current = step;
-    saveResultFormStep(form.id, step);
-  }, [form.id, step]);
-  useEffect(
-    () => () => {
-      persistLocalDraft(formRef.current);
-      saveResultFormStep(formRef.current.id, stepRef.current);
-    },
-    [],
-  );
-
-  const startWithEmptyForm = () => {
-    formUndo.invalidate();
-    clearResultFormStep(formRef.current.id);
-    const next = resetResultForm(localStorage, { sport });
-    formRef.current = next;
-    stepRef.current = 1;
-    setStepDirection("backward");
-    setFormState(next);
-    setStepState(1);
-    saveResultFormStep(next.id, 1);
+  const clearLegacy = () => {
+    if (!legacy) return;
+    if (readResultDraft(legacyKey, sport, draftStorage)?.id === legacy.id)
+      removeResultDraft(draftStorage, legacyKey);
+    setLegacy(null);
+  };
+  const clearLocalDraft = () => {
+    if (readResultDraft(localKey, sport, draftStorage)?.id === formRef.current.id)
+      removeResultDraft(draftStorage, localKey);
+    clearResultFormStep(formRef.current.id, draftStorage);
+    setDraft(null);
+    setStorageWarning(false);
   };
   const clearCurrentInputs = () => {
     const previous = formRef.current;
     const previousStep = stepRef.current;
-    startWithEmptyForm();
-    formUndo.offer("Eingaben gelöscht", () => {
-      clearResultFormStep(formRef.current.id);
-      formRef.current = previous;
-      persistLocalDraft(previous);
-      setFormState(previous);
+    clearLocalDraft();
+    if (initial) clearLegacy();
+    setForm(initial ?? createBlankResult({ sport }));
+    changeStep(1);
+    formUndo.offer(initial ? "Änderungen verworfen" : "Eingaben gelöscht", () => {
+      saveLocalDraft(previous);
       changeStep(previousStep);
     });
   };
-  const saveDraft = async () => {
-    if (isSaving) return;
-    setIsSaving(true);
-    try {
-      await saveResult(formRef.current);
-      formUndo.invalidate();
-      persistLocalDraft(formRef.current);
-      saveResultFormStep(formRef.current.id, stepRef.current);
-      notify({
-        kind: "saved",
-        title: "Entwurf gespeichert",
-        message: `Du kannst bei Schritt ${stepRef.current} weiterarbeiten.`,
-      });
-    } catch (error) {
-      notify({
-        kind: "error",
-        title: "Entwurf nicht gespeichert",
-        message: error instanceof Error ? error.message : "Bitte versuche es erneut.",
-      });
-    } finally {
-      setIsSaving(false);
-    }
+  const restoreLegacy = () => {
+    if (!legacy) return;
+    const nextStep = loadResultFormStep(legacy.id, draftStorage);
+    const fresh = createBlankResult({ sport });
+    const stored = saveLocalDraft(initial ? legacy : { ...legacy, id: fresh.id, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt });
+    changeStep(nextStep);
+    // Keep the source if persistent browser storage failed.
+    if (stored) clearLegacy();
   };
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const shareAfterSave = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'share';
-    if (isSaving) return;
-    if (!score.complete) {
+
+  const persist = async (asDraft: boolean, shareAfterSave: boolean) => {
+    if (saving.current || conflict) return;
+    const value = formRef.current;
+    if (!asDraft && !calculateScore(value).complete) {
       notify({
         kind: "error",
         title: "Ergebnis noch unvollständig",
@@ -1060,16 +1122,34 @@ function EditorForm({
       });
       return;
     }
+    saving.current = true;
     setIsSaving(true);
-    const achievements = detectResultAchievements(results, formRef.current);
     try {
-      const savedId = await saveResult(formRef.current);
-      const saved = shareAfterSave ? await db.results.get(savedId) : undefined;
+      const id = await saveResult(value, db, initial
+        ? { mode: "edit", id: initial.id, updatedAt: value.updatedAt }
+        : { mode: "create" });
+      formUndo.invalidate();
+      clearLocalDraft();
+      if (initial) clearLegacy();
       notify({
         kind: "saved",
-        title: "Ergebnis gespeichert",
-        message: "Der Datensatz wurde sicher übernommen.",
+        title: asDraft ? "Entwurf gespeichert" : "Ergebnis gespeichert",
+        message: asDraft
+          ? `Auf diesem Gerät gespeichert. Du kannst bei Schritt ${stepRef.current} weiterarbeiten.`
+          : "Auf diesem Gerät gespeichert.",
       });
+
+      if (asDraft) {
+        saveResultFormStep(id, stepRef.current, draftStorage);
+        if (!initial && visible.current) openSavedDraft(id);
+        if (initial) {
+          const saved = await db.results.get(id);
+          if (saved) setForm(saved);
+        }
+        return;
+      }
+
+      const achievements = detectResultAchievements(results, value);
       if (achievements.firstResult)
         notify({
           kind: "first",
@@ -1080,7 +1160,7 @@ function EditorForm({
         notify({
           kind: "record",
           title: "Neue persönliche Bestleistung",
-          message: `Bestwert in ${CLASS_LABELS[formRef.current.className]} erreicht.`,
+          message: `Bestwert in ${CLASS_LABELS[value.className]} erreicht.`,
         });
       if (achievements.newQualifications.length)
         notify({
@@ -1089,48 +1169,76 @@ function EditorForm({
           message: "Die neu erfüllten Kriterien wurden deinem Ergebnis zugeordnet.",
           qualifications: achievements.newQualifications,
         });
-      startWithEmptyForm();
-      if (shareAfterSave && saved) share(saved);
+      if (visible.current) {
+        if (initial) close();
+        else {
+          setForm(createBlankResult({ sport }));
+          changeStep(1);
+        }
+        if (shareAfterSave) {
+          const saved = await db.results.get(id);
+          if (saved) share(saved);
+        }
+      }
     } catch (error) {
       notify({
         kind: "error",
-        title: "Ergebnis nicht gespeichert",
+        title: asDraft ? "Entwurf nicht gespeichert" : "Ergebnis nicht gespeichert",
         message: error instanceof Error ? error.message : "Bitte versuche es erneut.",
       });
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   };
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const shareAfterSave = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "share";
+    void persist(false, shareAfterSave);
+  };
   return (
-    <form onSubmit={submit} className="space-y-5">
-      <div className="result-entry-header">
-        <div>
-          <h2>Ergebnis erfassen</h2>
-          {persisted && <p className="text-sm text-muted">Du bearbeitest einen gespeicherten Eintrag. Für ein neues Ergebnis wähle „Eingaben löschen“. Der gespeicherte Eintrag bleibt erhalten.</p>}
+    <form className="result-entry-form" onSubmit={submit}>
+      <fieldset className="space-y-5 min-w-0" disabled={isSaving}>
+        <div className="result-entry-header">
+          <div>
+            <h2>{initial ? "Ergebnis bearbeiten" : "Ergebnis erfassen"}</h2>
+            <p className="text-sm text-muted">
+              {initial ? `${initial.event || "Gespeicherter Entwurf"} · ${dFmt(initial.date)}` : "Neues Ergebnis"}
+            </p>
+          </div>
         </div>
-        <div className="result-entry-header-actions">
-          <HoldToConfirmButton
-            key={form.id}
-            label="Eingaben löschen"
-            icon={Eraser}
-            onConfirm={clearCurrentInputs}
-            disabled={isSaving}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void saveDraft()}
-            disabled={isSaving}
-          >
-            <Save aria-hidden="true" />
-            Entwurf speichern
-          </Button>
-        </div>
-      </div>
-      <ResultEntryProgress step={step} onStepChange={changeStep} />
+        {storageWarning && (
+          <p role="status" className="glass-inset p-3 text-sm">Die Eingaben sind für diese Sitzung verfügbar. Sichere sie mit „Entwurf speichern“ dauerhaft auf diesem Gerät.</p>
+        )}
+        {legacy && !draft && (
+          <Card className="space-y-2">
+            <h3>Früherer Entwurf</h3>
+            <p>{legacy.event || "Ohne Turniername"} · {dFmt(legacy.date)}</p>
+            <Button type="button" variant="secondary" onClick={restoreLegacy}>
+              {initial ? "Früheren Entwurf prüfen" : "Früheren Entwurf als neues Ergebnis übernehmen"}
+            </Button>
+          </Card>
+        )}
+        {conflict && initial && (
+          <Card className="space-y-2">
+            <h3>Gespeichertes Ergebnis wurde geändert</h3>
+            <p>Wähle die aktuelle Version oder verwende deine Entwurfsdaten als Grundlage für die nächste Speicherung.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" onClick={() => {
+                clearLocalDraft();
+                clearLegacy();
+                setForm(initial);
+              }}>Aktuelle Version laden</Button>
+              <Button type="button" variant="secondary" onClick={() => saveLocalDraft({
+                ...formRef.current, updatedAt: initial.updatedAt, createdAt: initial.createdAt,
+              })}>Entwurfsdaten behalten</Button>
+            </div>
+          </Card>
+        )}
+      <ResultEntryProgress step={step} motion={stepMotion} onStepChange={changeStep} />
       <section
-        className={`result-entry-step step-${stepDirection}`}
+        className={`result-entry-step step-${stepMotion}`}
         data-no-app-swipe
         aria-labelledby={`result-step-${step}`}
         key={step}
@@ -1162,7 +1270,7 @@ function EditorForm({
                   value={form.handlerId ?? ""}
                   onChange={(e) => {
                     const selected = handlers.find((item) => item.id === e.target.value);
-                    setForm({
+                    updateForm({
                       ...form,
                       handlerId: selected?.id ?? "",
                       handler: selected?.name ?? "",
@@ -1181,7 +1289,7 @@ function EditorForm({
                   value={form.dogId ?? ""}
                   onChange={(e) => {
                     const selected = dogs.find((item) => item.id === e.target.value);
-                    setForm({ ...form, dogId: selected?.id ?? "", dog: selected?.callName ?? "" });
+                    updateForm({ ...form, dogId: selected?.id ?? "", dog: selected?.callName ?? "" });
                   }}
                 >
                   <option value="">Bitte auswählen</option>
@@ -1199,7 +1307,7 @@ function EditorForm({
                 <input
                   type="date"
                   value={form.date}
-                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  onChange={(e) => updateForm({ ...form, date: e.target.value })}
                 />
               </Field>
               <Field label="Prüfungsstufe">
@@ -1208,14 +1316,14 @@ function EditorForm({
                   onChange={(e) => {
                     const className = e.target.value as CompetitionResult["className"];
                     if (isIbgh(className)) {
-                      setForm({ ...form, className });
+                      updateForm({ ...form, className });
                       return;
                     }
                     const previousDetails = form.hurdles.faultDetails ?? [];
                     const faultDetails = previousDetails.filter((detail) =>
                       isValidHurdleFaultDetail(detail, hurdleReferenceClass(className)),
                     );
-                    setForm({
+                    updateForm({
                       ...form,
                       className,
                       hurdles: {
@@ -1241,7 +1349,7 @@ function EditorForm({
               <select
                 value={form.competitionType ?? "Vereinsprüfung"}
                 onChange={(e) =>
-                  setForm({ ...form, competitionType: e.target.value as CompetitionType })
+                  updateForm({ ...form, competitionType: e.target.value as CompetitionType })
                 }
               >
                 <option>Vereinsprüfung</option>
@@ -1252,13 +1360,13 @@ function EditorForm({
               </select>
             </Field>
             <Field label="Turnier / Verein">
-              <input value={form.event} onChange={(e) => setForm({ ...form, event: e.target.value })} />
+              <input value={form.event} onChange={(e) => updateForm({ ...form, event: e.target.value })} />
             </Field>
           </Card>
         ) : null}
         {step === 3 ? (
           <div className="space-y-5">
-            <PerformanceFields form={form} setForm={setForm} />
+            <PerformanceFields form={form} setForm={updateForm} />
             <Card className="score">
               <span>
                 {score.complete
@@ -1280,7 +1388,7 @@ function EditorForm({
             </Card>
             <Card>
               <Field label="Notizen">
-                <textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+                <textarea rows={3} value={form.notes} onChange={(e) => updateForm({ ...form, notes: e.target.value })} />
               </Field>
             </Card>
           </div>
@@ -1302,52 +1410,69 @@ function EditorForm({
             Weiter <ArrowRight aria-hidden="true" />
           </Button>
         ) : (
-          <Button key="save-result" type="submit" disabled={isSaving || !score.complete}>
+          <Button key="save-result" type="submit" disabled={!score.complete || conflict}>
             <Save aria-hidden="true" /> {isSaving ? "Wird gespeichert …" : "Ergebnis speichern"}
           </Button>
         )}
-        {step === 3 && (
-          <Button type="submit" value="share" variant="secondary" disabled={isSaving || !score.complete}>
-            <Share2 size={18} /> Speichern & im Verein teilen
-          </Button>
-        )}
-        {persisted ? (
+        <Button type="button" variant="secondary" onClick={() => void persist(true, false)} disabled={conflict}>
+          <Save aria-hidden="true" /> Entwurf speichern
+        </Button>
+      </div>
+      {step === 3 && (
+        <Button type="submit" value="share" variant="secondary" disabled={!score.complete || conflict}>
+          <Share2 size={18} /> Speichern &amp; im Verein teilen
+        </Button>
+      )}
+      <details className="result-entry-options">
+        <summary>Weitere Aktionen</summary>
+        <div className="flex flex-wrap gap-2 pt-2">
           <HoldToConfirmButton
             key={form.id}
-            compact
-            label="Datensatz löschen"
-            disabled={isSaving}
-            onConfirm={async () => {
-              setIsSaving(true);
-              try {
-                const undo = await deleteResult(form.id);
-                startWithEmptyForm();
-                notify({ kind: "cleared", title: "Datensatz gelöscht", undo });
-                close();
-              } catch (error) {
-                notify({
-                  kind: "error",
-                  title: "Datensatz nicht gelöscht",
-                  message: error instanceof Error ? error.message : "Bitte versuche es erneut.",
-                });
-              } finally {
-                setIsSaving(false);
-              }
-            }}
+            label={initial ? "Änderungen verwerfen" : "Eingaben löschen"}
+            icon={Eraser}
+            confirmText={initial ? `Ungespeicherte Änderungen für ${initial.event || "diesen Eintrag"} verwerfen?` : "Die Eingaben für dieses neue Ergebnis löschen?"}
+            onConfirm={clearCurrentInputs}
+            disabled={!draft}
           />
-        ) : null}
-      </div>
+          {initial && (
+            <HoldToConfirmButton
+              key={initial.id + "-delete"}
+              label="Datensatz löschen"
+              confirmText={`${initial.event || "Gespeicherter Entwurf"} vom ${dFmt(initial.date)} löschen?`}
+              onConfirm={async () => {
+                if (saving.current) return;
+                saving.current = true;
+                setIsSaving(true);
+                try {
+                  const undo = await deleteResult(initial.id);
+                  clearLocalDraft();
+                  clearLegacy();
+                  notify({ kind: "cleared", title: "Datensatz gelöscht", undo });
+                  close();
+                } catch (error) {
+                  notify({
+                    kind: "error",
+                    title: "Datensatz nicht gelöscht",
+                    message: error instanceof Error ? error.message : "Bitte versuche es erneut.",
+                  });
+                } finally {
+                  saving.current = false;
+                  setIsSaving(false);
+                }
+              }}
+            />
+          )}
+        </div>
+      </details>
       <p className="text-center text-xs text-muted">
-        Änderungen und der aktuelle Schritt werden zusätzlich lokal zwischengespeichert.
-        Mit „Entwurf speichern“ sicherst du den Zwischenstand dauerhaft.
+        Deine Eingaben werden lokal zwischengespeichert. „Entwurf speichern“ legt einen Eintrag in der Ergebnisliste an.
       </p>
+      </fieldset>
     </form>
   );
 }
 
 type ResultSetter = React.Dispatch<React.SetStateAction<CompetitionResult>>;
-const parseNumber = (value: string) =>
-  value.trim() === "" ? null : Number(value.replace(",", "."));
 
 function PerformanceFields({
   form,
@@ -1517,11 +1642,12 @@ function StandardRunFields({
           <LocaleNumberInput value={run.time} placeholder="0,00" onValueChange={(value) => update("time", value)} />
         </Field>
         <Field label="Fehlerpunkte">
-          <input
-            inputMode="decimal"
-            value={run.faults ?? ""}
+          <LocaleNumberInput
+            ariaLabel="Fehlerpunkte"
+            value={run.faults}
             readOnly={details.length > 0}
-            onChange={(event) => update("faults", parseNumber(event.target.value))}
+            validate
+            onValueChange={value => update("faults", value)}
           />
         </Field>
       </div>
@@ -1576,7 +1702,8 @@ function ObstacleRunFields({
           <LocaleNumberInput value={run.time} placeholder="0,00" onValueChange={(time) => setForm({ ...form, [runKey]: { ...run, time } })} />
         </Field>
         <Field label="Fehlerpunkte">
-          <input inputMode="decimal" value={run.faults ?? ""} readOnly={details.length > 0} onChange={(event) => setForm({ ...form, [runKey]: { ...run, faults: parseNumber(event.target.value) } })} />
+          <LocaleNumberInput ariaLabel="Fehlerpunkte" value={run.faults} readOnly={details.length > 0}
+            validate onValueChange={faults => setForm({ ...form, [runKey]: { ...run, faults } })} />
         </Field>
       </div>
       {details.length ? <p className="mt-2 text-xs text-muted">Die Fehlerpunkte werden aus den Detailangaben berechnet.</p> : null}
@@ -1715,19 +1842,12 @@ function Statistics({ results, sport }: { results: CompetitionResult[]; sport: S
         value: definition.get(r),
       }))
       .filter((item) => item.value !== null);
-  if (stats.forecast !== null)
-    data.push({
-      date: "Prognose",
-      name: "Statistische Schätzung",
-      value: stats.forecast,
-    });
   return (
     <>
       <Title text="Statistik" />
       <Card className="statistics-filters grid grid-cols-2 gap-2 md:grid-cols-3">
-        <select
+        <Field label="Kennzahl"><select
           className="control"
-          aria-label="Kennzahl"
           value={metric}
           onChange={(e) => setThsMetric(e.target.value as MetricKey)}
         >
@@ -1736,10 +1856,9 @@ function Statistics({ results, sport }: { results: CompetitionResult[]; sport: S
               {METRICS[key].label}
             </option>
           ))}
-        </select>
-        <select
+        </select></Field>
+        <Field label="Disziplin"><select
           className="control"
-          aria-label="Disziplin"
           value={stage}
           onChange={(e) => {
             setStages({ ...stages, [sport]: e.target.value as typeof stage });
@@ -1749,10 +1868,9 @@ function Statistics({ results, sport }: { results: CompetitionResult[]; sport: S
           {classesForSport(sport).map((value) => (
             <option value={value} key={value}>{CLASS_LABELS[value]}</option>
           ))}
-        </select>
-        <select
-          className="control col-span-2 md:col-span-1"
-          aria-label="Zeitraum"
+        </select></Field>
+        <Field label="Zeitraum"><select
+          className="control"
           value={period}
           onChange={(e) => setPeriod(e.target.value)}
         >
@@ -1760,13 +1878,13 @@ function Statistics({ results, sport }: { results: CompetitionResult[]; sport: S
           <option value="90">Letzte 3 Monate</option>
           <option value="180">Letzte 6 Monate</option>
           <option value="365">Letztes Jahr</option>
-        </select>
+        </select></Field>
       </Card>
       <Hint text="Statistiken vergleichen ausschließlich vollständige Ergebnisse derselben Prüfungsstufe." />
       <Card>
         <h3>{metricLabel}</h3>
         {data.length ? (
-          <Chart data={data} mean={stats.mean} />
+          <Chart data={data} mean={stats.mean} forecast={stats.forecast} />
         ) : (
           <Hint text="Für diese Auswahl liegen keine vollständigen Ergebnisse vor. Ändere den Zeitraum oder erfasse unter „Erstellen“ ein vollständiges Ergebnis." />
         )}
@@ -1788,9 +1906,11 @@ function Statistics({ results, sport }: { results: CompetitionResult[]; sport: S
 function Chart({
   data,
   mean,
+  forecast,
 }: {
   data: { date: string; name: string; value: number | null }[];
   mean: number | null;
+  forecast?: number | null;
 }) {
   return (
     <Suspense
@@ -1798,24 +1918,26 @@ function Chart({
         <div className="mt-4 h-60 animate-pulse glass-inset" />
       }
     >
-      <PerformanceChart data={data} mean={mean} />
+      <PerformanceChart data={data} mean={mean} forecast={forecast} />
     </Suspense>
   );
 }
 function ResultCard({
   result,
+  score,
   onClick,
   onShare,
   best = false,
 }: {
   result: CompetitionResult;
+  score?: ScoreBreakdown;
   onClick: () => void;
   onShare: () => void;
   best?: boolean;
 }) {
-  const s = calculateScore(result);
+  const s = score ?? calculateScore(result);
   return (
-    <div className="space-y-2"><button type="button" className="w-full text-left" data-swipe-card onClick={onClick}>
+    <div className="result-list-card"><button type="button" className="w-full text-left" data-swipe-card data-result-id={result.id} onClick={onClick}>
       <Card className="result-row">
         <div className="result-score">
           {s.total === null
@@ -1824,7 +1946,7 @@ function ResultCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="truncate">
+            <h3 className="[overflow-wrap:anywhere]">
               {result.event || "Unbenannter Entwurf"}
             </h3>
             {best && <Medal className="size-4 text-amber-500" />}

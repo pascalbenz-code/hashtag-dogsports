@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import type { useNotifications } from "../hooks/useNotifications";
 import { Card } from "./ui/card";
@@ -18,7 +18,7 @@ export function NotificationBell({ unread, active, onClick }: {
       onClick={onClick}
     >
       <Bell aria-hidden="true" />
-      {unread > 0 && <span className="notification-count">{unread > 99 ? "99+" : unread}</span>}
+      {unread > 0 && <span className="notification-count" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
     </button>
   );
 }
@@ -28,6 +28,8 @@ export function Notifications({ notifications, openFeed }: {
   openFeed: () => void;
 }) {
   const { data, error, busy, refresh, markAllRead } = notifications;
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const events = unreadOnly ? data.events.filter(event => event.created_at > data.cursor) : data.events;
   useEffect(refresh, [refresh]);
   return (
     <Card className="space-y-4" aria-labelledby="notifications-title">
@@ -37,6 +39,12 @@ export function Notifications({ notifications, openFeed }: {
         solange die App sichtbar ist.
       </p>
       {error ? <p role="alert">{error}</p> : null}
+      <div className="community-tabs" role="group" aria-label="Benachrichtigungen filtern">
+        <button type="button" className={!unreadOnly ? "active" : ""} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Alle</button>
+        <button type="button" className={unreadOnly ? "active" : ""} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
+          Ungelesen ({data.unread})
+        </button>
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" onClick={refresh}>
           Aktualisieren
@@ -49,14 +57,13 @@ export function Notifications({ notifications, openFeed }: {
           Alle als gelesen markieren
         </Button>
       </div>
-      {!data.events.length ? (
+      {!events.length ? (
         <p>
-          Noch keine Neuigkeiten. Neue Beiträge und Beitritte anderer
-          Mitglieder erscheinen hier ab deinem Vereinsbeitritt.
+          {unreadOnly ? "Keine ungelesenen Meldungen." : "Noch keine Neuigkeiten. Neue Beiträge und Beitritte erscheinen hier ab deinem Vereinsbeitritt."}
         </p>
       ) : (
         <ul className="space-y-3">
-          {data.events.map((n) => (
+          {events.map((n) => (
             <li key={n.id} className="glass-inset p-3">
               <p className="font-bold">
                 {n.dogsports_clubs.name}{" "}

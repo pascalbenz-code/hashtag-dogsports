@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeResult } from "../test/factory";
 import type { DogProfile, HandlerProfile } from "../domain/profiles";
 import { calculateScore } from "../domain/scoring";
-import { resetResultForm } from "../domain/resultForm";
+import { createBlankResult } from "../domain/resultForm";
 import {
   applyRemoteRecords,
   bindDatabaseToUser,
@@ -71,18 +71,40 @@ describe("Dexie persistence", () => {
     const stored = makeResult({ event: "Gespeichertes Ergebnis" });
     await database.results.put(stored);
 
-    const cleared = resetResultForm(
-      { removeItem: () => undefined },
-      {
-        id: "new-form-id",
-        now: new Date("2026-11-06T08:30:00.000Z"),
-      },
-    );
+    const cleared = createBlankResult({ id: "new-form-id", now: new Date("2026-11-06T08:30:00.000Z") });
 
     expect(cleared.id).not.toBe(stored.id);
     expect(await database.results.count()).toBe(1);
     expect(await database.results.get(stored.id)).toEqual(stored);
     database.close();
+  });
+
+  it("guards editor writes against occupied IDs, stale versions and deleted records", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    names.push(name);
+    const database = new THSDatabase(name);
+    try {
+      const original = makeResult();
+      await saveResult(original, database, { mode: "create" });
+      const stored = (await database.results.get(original.id))!;
+      await expect(saveResult({ ...stored, event: "Neuanlage" }, database, { mode: "create" })).rejects.toThrow("bereits verwendet");
+      expect(await database.results.get(original.id)).toEqual(stored);
+      const edit = { mode: "edit", id: original.id, updatedAt: stored.updatedAt } as const;
+      const writes = await Promise.allSettled([
+        saveResult({ ...stored, event: "Erste Änderung" }, database, edit),
+        saveResult({ ...stored, event: "Zweite Änderung" }, database, edit),
+      ]);
+      expect(writes.filter(write => write.status === "fulfilled")).toHaveLength(1);
+      expect((await database.results.get(original.id))?.createdAt).toBe(stored.createdAt);
+      const undo = await deleteResult(original.id, database);
+      await expect(saveResult(stored, database, edit)).rejects.toThrow("geändert oder gelöscht");
+      await expect(saveResult(stored, database, { mode: "create" })).rejects.toThrow("bereits verwendet");
+      expect(await database.results.count()).toBe(0);
+      await undo();
+      expect(await database.results.count()).toBe(1);
+    } finally {
+      database.close();
+    }
   });
 
   it("migrates an existing version-1 database without changing THS data", async () => {
